@@ -29,8 +29,6 @@ func WithSubagentCancel() SubagentOption {
 // updates under the child's session id. Its state methods report on the
 // child's stream, as any session's do, and mirror the same state on the
 // parent's subagent_update, so the parent's roster stays current.
-//
-// Subagents are an unstable draft of the protocol and may change.
 type SubagentStream struct {
 	*SessionStream
 	parent *SessionStream

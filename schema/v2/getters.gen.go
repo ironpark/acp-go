@@ -894,6 +894,24 @@ func (x *MCPCapabilities) GetACP() *MCPACPCapabilities {
 	return x.ACP
 }
 
+// GetSessionID returns the value of SessionID, or the zero value if x or SessionID is nil.
+func (x *MessageMCPRequest) GetSessionID() SessionID {
+	if x != nil && x.SessionID != nil {
+		return *x.SessionID
+	}
+	var zero SessionID
+	return zero
+}
+
+// GetToolCallID returns the value of ToolCallID, or the zero value if x or ToolCallID is nil.
+func (x *MessageMCPRequest) GetToolCallID() ToolCallID {
+	if x != nil && x.ToolCallID != nil {
+		return *x.ToolCallID
+	}
+	var zero ToolCallID
+	return zero
+}
+
 // GetSystemPrompt returns SystemPrompt, or nil if x is nil.
 func (x *NewSessionRequest) GetSystemPrompt() *SystemPrompt {
 	if x == nil {
@@ -1279,6 +1297,16 @@ func (x *SessionUpdateAgentThought) GetMeta() Meta {
 	return v
 }
 
+// GetStatus returns the value of Status, or the zero value if x is nil or Status is absent or null.
+func (x *SessionUpdateCompactionUpdate) GetStatus() CompactionStatus {
+	if x == nil {
+		var zero CompactionStatus
+		return zero
+	}
+	v, _ := x.Status.Get()
+	return v
+}
+
 // GetSummary returns the value of Summary, or the zero value if x is nil or Summary is absent or null.
 func (x *SessionUpdateCompactionUpdate) GetSummary() []ContentBlock {
 	if x == nil {
@@ -1656,6 +1684,16 @@ func (x *SessionUpdateUsageUpdate) GetCost() *Cost {
 		}
 	}
 	return nil
+}
+
+// GetMeta returns the value of Meta, or the zero value if x is nil or Meta is absent or null.
+func (x *SessionUpdateUsageUpdate) GetMeta() Meta {
+	if x == nil {
+		var zero Meta
+		return zero
+	}
+	v, _ := x.Meta.Get()
+	return v
 }
 
 // GetContent returns the value of Content, or the zero value if x is nil or Content is absent or null.

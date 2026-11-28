@@ -75,6 +75,45 @@ session opens when its client has a list-changed handler. Cancelling a call's co
 server-to-client requests; interactive tools return `input_required` results instead. The
 module is version-neutral underneath: `HostV2` and `DialerV2` do the same over ACP v2.
 
+A request can say which session and tool call it was sent for. The agent attaches them to the
+call's context, after reporting the tool call, and a handler of the client's server reads them:
+
+```go
+// agent
+ctx = acpmcp.WithAttribution(ctx, acpmcp.Attribution{SessionID: string(sessionID), ToolCallID: string(callID)})
+result, err := tools.CallTool(ctx, params)
+
+// client, in an MCP tool handler
+if from, ok := acpmcp.AttributionFrom(ctx); ok {
+    // from.SessionID, from.ToolCallID
+}
+```
+
+Both are optional and grant no permission. A tool call is only named together with its session:
+the dialer does not send a request that has one without the other, and the host answers `-32602`.
+
+The attribution is a statement by the agent, not a credential. A server that needs a session, or
+accepts only some, says so with an admission check, which runs before the server sees a request:
+
+```go
+host.Add("project-tools", server, acpmcp.WithAdmit(func(ctx context.Context, r *acpmcp.Request) error {
+    if r.ToolName != "word_count" { // discovery and the other tools need no session
+        return nil
+    }
+    id, err := r.RequireSession()
+    if err != nil {
+        return err
+    }
+    if !open(id) {
+        return r.RejectSession("")
+    }
+    return nil
+}))
+```
+
+A rejected request does not reach the server, and the agent gets the outer `-32602` with the
+reason. Decide there rather than in a tool: the MCP SDK turns a tool's error into a tool result.
+
 ## Example
 
 [`example`](./example/main.go) runs an agent and a client in one process: the client

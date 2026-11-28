@@ -1,4 +1,4 @@
-// Command dual-agent serves the echo agent in both ACP v1 and the draft v2
+// Command dual-agent serves the echo agent in both ACP v1 and the preview v2
 // from one binary.
 //
 // router.ProtocolRouter reads the client's initialize request and hands the

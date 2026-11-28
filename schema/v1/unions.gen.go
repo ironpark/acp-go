@@ -214,7 +214,7 @@ func (v *ToolCallContentDiff) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 //
 // Embed a terminal created with `terminal/create` by its id.
 //
-// The terminal must be added before calling `terminal/release`.
+// The terminal MUST be added before calling `terminal/release`.
 //
 // See protocol docs: [Terminal]
 //
@@ -251,8 +251,6 @@ func (v *ToolCallContentTerminal) UnmarshalJSONFrom(dec *jsontext.Decoder) error
 // session setup or a `subagent_update` announcement. The reference does not
 // establish ownership, grant any Client-initiated controls, or report that the
 // referenced session received or finished any work.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type ToolCallContentSession struct {
 	// The referenced session.
 	SessionID SessionID `json:"sessionId"`
@@ -2156,11 +2154,7 @@ func (v *SessionUpdateToolCallUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) e
 	return unmarshalSessionUpdateTagged(dec, "SessionUpdateToolCallUpdate", "tool_call_update", (*sessionUpdateToolCallUpdateFields)(v))
 }
 
-// SessionUpdatePlan is an execution plan for accomplishing complex tasks.
-//
-// Plans consist of multiple entries representing individual tasks or goals.
-// Agents report plans to clients to provide visibility into their execution strategy.
-// Plans can evolve during execution as the agent discovers new requirements or completes tasks.
+// SessionUpdatePlan is a checklist sent with the `plan` session update.
 //
 // See protocol docs: [Agent Plan]
 //
@@ -2170,8 +2164,8 @@ func (v *SessionUpdateToolCallUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) e
 type SessionUpdatePlan struct {
 	// The list of tasks to be accomplished.
 	//
-	// When updating a plan, the agent must send a complete list of all entries
-	// with their current status. The client replaces the entire plan with each update.
+	// The Agent MUST send all entries with their current status.
+	// The Client MUST replace the entire checklist with each update.
 	Entries []PlanEntry `json:"entries"`
 	Meta    Meta        `json:"_meta,omitzero"`
 }
@@ -2196,10 +2190,8 @@ func (v *SessionUpdatePlan) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 // SessionUpdatePlanUpdate is a content update for a plan identified by ID.
 //
 // SessionUpdatePlanUpdate is the SessionUpdate variant with sessionUpdate "plan_update".
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type SessionUpdatePlanUpdate struct {
-	// The updated plan content.
+	// Replaces the whole plan with this `planId`, even if its `type` changes.
 	Plan PlanUpdateContent `json:"plan"`
 	Meta Meta              `json:"_meta,omitzero"`
 }
@@ -2224,10 +2216,8 @@ func (v *SessionUpdatePlanUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) error
 // SessionUpdatePlanRemoved is the SessionUpdate variant with sessionUpdate "plan_removed".
 //
 // Removal notice for a plan identified by ID.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type SessionUpdatePlanRemoved struct {
-	// The plan ID to remove.
+	// The plan ID to remove. Clients MUST ignore a removal for an unknown ID.
 	PlanID PlanID `json:"planId"`
 	Meta   Meta   `json:"_meta,omitzero"`
 }
@@ -2529,8 +2519,7 @@ type SessionUpdatePromptSuggestionsUpdate struct {
 	// The suggestions the Client can offer, ordered most likely first.
 	//
 	// Required and non-null. An empty list withdraws the suggestions the
-	// Client is offering. A Client skips an entry it cannot parse and keeps
-	// the rest.
+	// Client is offering.
 	Suggestions []PromptSuggestion `json:"suggestions"`
 	Meta        Meta               `json:"_meta,omitzero"`
 }
@@ -2628,8 +2617,6 @@ func (v *SessionUpdateCursorUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) err
 // While unset, each inherits the immediate parent's effective value.
 //
 // SessionUpdateSubagentUpdate is the SessionUpdate variant with sessionUpdate "subagent_update".
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type SessionUpdateSubagentUpdate struct {
 	// The opaque session ID identifying the child in all ACP messages.
 	SessionID SessionID `json:"sessionId"`
@@ -2665,7 +2652,7 @@ type SessionUpdateSubagentUpdate struct {
 	// effective working directory. Clients use this value for the child's
 	// root set and as the default terminal working directory.
 	Cwd optional.Value[string] `json:"cwd,omitzero"`
-	// Additional workspace roots for the child. Each path must be absolute.
+	// Additional workspace roots for the child. Each path MUST be absolute.
 	//
 	// Optional and nullable. Omitted means unchanged. `null` clears the
 	// reported value. While unset, the child inherits its immediate parent's
@@ -2696,8 +2683,6 @@ func (v *SessionUpdateSubagentUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) e
 // SessionUpdateSessionMessage is an upsert for an inter-session message.
 //
 // SessionUpdateSessionMessage is the SessionUpdate variant with sessionUpdate "session_message".
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type SessionUpdateSessionMessage struct {
 	// Identifier of this message within the enclosing session's transcript.
 	MessageID MessageID `json:"messageId"`
@@ -2751,8 +2736,6 @@ func (v *SessionUpdateSessionMessage) UnmarshalJSONFrom(dec *jsontext.Decoder) e
 // `session_message` upserts, which can arrive before, between, or after its chunks.
 //
 // SessionUpdateSessionMessageChunk is the SessionUpdate variant with sessionUpdate "session_message_chunk".
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type SessionUpdateSessionMessageChunk struct {
 	// Identifier of this message within the enclosing session's transcript.
 	MessageID MessageID `json:"messageId"`
@@ -2784,8 +2767,6 @@ func (v *SessionUpdateSessionMessageChunk) UnmarshalJSONFrom(dec *jsontext.Decod
 // variant: an omitzero field omits it, and encoding it anywhere else fails.
 //
 // Updated content for a plan.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type PlanUpdateContent struct{ value PlanUpdateContentVariant }
 
 // PlanUpdateContentVariant is implemented by [PlanUpdateContentItems], [PlanUpdateContentMarkdown], [PlanUpdateContentUnknown].
@@ -2899,15 +2880,13 @@ func (v PlanUpdateContentUnknown) MarshalJSONTo(enc *jsontext.Encoder) error {
 // PlanUpdateContentItems is a plan represented as structured entries.
 //
 // PlanUpdateContentItems is the PlanUpdateContent variant with type "items".
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type PlanUpdateContentItems struct {
 	// The plan ID to update.
 	PlanID PlanID `json:"planId"`
 	// The list of tasks to be accomplished.
 	//
-	// When updating an item-based plan, the agent must send a complete list of all entries
-	// with their current status. The client replaces that plan with each update.
+	// The Agent MUST send all entries with their current status.
+	// The Client MUST replace the checklist with this `planId` on each update.
 	Entries []PlanEntry `json:"entries"`
 	Meta    Meta        `json:"_meta,omitzero"`
 }
@@ -2929,20 +2908,18 @@ func (v *PlanUpdateContentItems) UnmarshalJSONFrom(dec *jsontext.Decoder) error 
 	return unmarshalTypeTagged(dec, "PlanUpdateContentItems", "items", (*planUpdateContentItemsFields)(v))
 }
 
-// PlanUpdateContentMarkdown is a plan represented as raw markdown content.
+// PlanUpdateContentMarkdown is a plan represented as Markdown.
 //
 // PlanUpdateContentMarkdown is the PlanUpdateContent variant with type "markdown".
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type PlanUpdateContentMarkdown struct {
 	// The plan ID to update.
 	PlanID PlanID `json:"planId"`
-	// Markdown content for the plan.
+	// The complete plan as Markdown, not just the text that changed.
 	Content string `json:"content"`
 	// The absolute path of the file that holds this plan.
 	//
-	// This field is optional. Omitting it or sending `null` both mean that the plan
-	// has no file. `content` is the plan to display whether or not `path` is set.
+	// Omitted and `null` both mean the plan has no file. A supplied path MUST
+	// be absolute. `content` is the plan to display whether or not `path` is set.
 	// Clients can use `path` to open the file.
 	Path *string `json:"path,omitzero"`
 	Meta Meta    `json:"_meta,omitzero"`
@@ -3298,8 +3275,6 @@ func (v CursorAnchorCustom) Tag() string { return v.Type }
 // Each update is a whole-object snapshot. Idle does not terminate the child.
 // The parent can message it again, transitioning it back to running.
 // Background activity may still emit other session updates while idle.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type StateUpdate struct{ value StateUpdateVariant }
 
 // StateUpdateVariant is implemented by [StateUpdateRunning], [StateUpdateIdle], [StateUpdateRequiresAction], [StateUpdateUnknown], [StateUpdateCustom].
@@ -3492,8 +3467,6 @@ func (v *StateUpdateRequiresAction) UnmarshalJSONFrom(dec *jsontext.Decoder) err
 // for them, and Clients do not present them as confirmed live activity.
 //
 // StateUpdateUnknown is the StateUpdate variant with state "unknown".
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type StateUpdateUnknown struct {
 	// Optional. Omitted and `null` mean no metadata for this state snapshot.
 	Meta Meta `json:"_meta,omitzero"`
@@ -3532,9 +3505,9 @@ func (v StateUpdateCustom) Tag() string { return v.State }
 // or a type switch on [IdleStateUpdate.Variant] to work with it. The zero value holds no
 // variant: an omitzero field omits it, and encoding it anywhere else fails.
 //
-// The child is ready to process another prompt.
+// Foreground work is not in progress. The parent can give the child more work.
 //
-// An omitted, `null`, or malformed `stopReason` means not reported.
+// An omitted or `null` `stopReason` means not reported.
 type IdleStateUpdate struct{ value IdleStateUpdateVariant }
 
 // IdleStateUpdateVariant is implemented by [IdleStateUpdateEndTurn], [IdleStateUpdateMaxTokens], [IdleStateUpdateMaxTurnRequests], [IdleStateUpdateRefusal], [IdleStateUpdateCancelled], [IdleStateUpdateError], [IdleStateUpdateCustom], [IdleStateUpdateUntagged].
@@ -3852,7 +3825,7 @@ func (v *IdleStateUpdateError) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 type IdleStateUpdateCustom struct {
 	// Why foreground work stopped. The value selects one of this type's variants, which may add fields of their own.
 	//
-	// Optional. Omitted or `null` both mean the agent is not reporting a stop reason; a malformed value is treated the same way.
+	// Optional. Omitted or `null` both mean the agent is not reporting a stop reason.
 	//
 	// See protocol docs: [Work state](https://agentclientprotocol.com/protocol/v1/draft/subagents#work-state)
 	StopReason string `json:"stopReason"`
@@ -4848,10 +4821,10 @@ func (v *ElicitationContentValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error
 // inner MCP outcome: an opaque result (including JSON null), or an MCP error.
 // Outer ACP errors are reserved for binding and runtime failures.
 //
-// Both branches require their carrier key. An error must be a non-null object.
+// Both branches require their carrier key. An error MUST be a non-null object.
 // Unknown outer fields are ignored. Inner result and error fields are preserved.
-// Carrier `_meta` is optional. Null or invalid values are treated as absent.
-// Senders must include exactly one outcome. Receivers prefer `result` if both are present.
+// Carrier `_meta` is optional. Omitted and `null` are equivalent.
+// Senders MUST include exactly one outcome.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type MessageMCPResponse struct{ raw jsontext.Value }

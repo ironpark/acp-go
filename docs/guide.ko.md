@@ -28,7 +28,7 @@
 | `acp1.SessionStream` | union을 직접 만들지 않고 세션 업데이트 전송 |
 | `acp1.TerminalHandle` | 터미널 ID와 세션 ID를 묶은 핸들 |
 | `acp1.CapabilitiesOf` | 에이전트가 구현한 인터페이스에서 capability 유도 |
-| `acp2` | 초안 ACP v2(`schema/v2`)용 동일 구조의 파사드 |
+| `acp2` | 프리뷰 단계인 ACP v2(`schema/v2`)용 동일 구조의 파사드 |
 | `router.ProtocolRouter` | v1·v2 에이전트를 한 엔드포인트로 서비스, **`router.ClientConnector`**: 클라이언트 쪽 v2 우선 연결과 v1 fallback |
 | `acpmcp` (별도 모듈, 불안정) | MCP Go SDK 기반 MCP-over-ACP. `HostV1`/`HostV2`가 클라이언트의 MCP 서버를 제공하고 `DialerV1`/`DialerV2`가 에이전트를 연결 |
 | `schema/v1`, `schema/v2` | 생성된 와이어 타입, union, Zod 검증 |
@@ -248,7 +248,7 @@ tool call id는 세션
 만듭니다. v2 `SessionStream`은
 메시지마다 id를 받고, 명시적인 턴 상태를 위한 `Running`, `RequiresAction`, `Idle`, `Unknown`을 제공합니다.
 
-작업을 자식 세션에 맡기는 에이전트는 그 세션을 서브에이전트로 노출할 수 있습니다(불안정).
+작업을 자식 세션에 맡기는 에이전트는 그 세션을 서브에이전트로 노출할 수 있습니다.
 `stream.StartSubagent(ctx, childID, title, opts...)`는 부모 세션에 자식을 알리고 `SubagentStream`을
 돌려줍니다. 내장된 `SessionStream`은 자식 자신의 업데이트를 보내고, `Running`, `RequiresAction`, `Idle`,
 `Unknown`은 자식의 작업 상태를 보고합니다. v1은 부모의 `subagent_update`로, v2는 자식 스트림에 보내고

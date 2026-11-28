@@ -225,6 +225,47 @@ func (r Registry) apply(s *Rule, n *node, path *jsonPath, depth int) (outcome, e
 			return fail(fmt.Sprintf("%s %q is reserved by a known variant", s.Tag, tag))
 		}
 		return result, nil
+	case KindForbidKeys:
+		// The keys count as present whatever their value, null included, as
+		// in the Rust deserializer; Inner alone would strip them unseen.
+		if kindOf(n) == '{' {
+			for _, key := range s.Tags {
+				if n.get(key) != nil {
+					at := jsonPath{parent: path, name: key}
+					return outcome{}, &ruleError{path: at.clone(), message: "property is not allowed here"}
+				}
+			}
+		}
+		return inner()
+	case KindReservedTags:
+		// The untagged member of a union: a sibling's tag whose payload that
+		// sibling rejected must not be read as this member with the tag dropped.
+		if tag, found := tagOf(n, s.Tag); found && hasTag(s.Tags, tag) {
+			return fail(fmt.Sprintf("%s %q is reserved by another variant, whose rule the value does not meet", s.Tag, tag))
+		}
+		return inner()
+	case KindAllowedTags:
+		// Only an omitted tag or a listed one selects this member; null and
+		// a tag that is not a string do not.
+		if kindOf(n) == '{' && n.get(s.Tag) != nil {
+			if tag, found := tagOf(n, s.Tag); !found || !hasTag(s.Tags, tag) {
+				return fail(fmt.Sprintf("%s does not select this variant: omit it or use one of %q", s.Tag, s.Tags))
+			}
+		}
+		return inner()
+	case KindCompanionKey:
+		// Checked on what Inner made, so a tag Inner dropped asks for nothing.
+		result, err := inner()
+		if err != nil {
+			return result, err
+		}
+		if _, found := tagOf(result.n, s.Tag); found {
+			if _, found = tagOf(result.n, s.Tags[0]); !found {
+				at := jsonPath{parent: path, name: s.Tags[0]}
+				return outcome{}, &ruleError{path: at.clone(), message: fmt.Sprintf("required when %q is present", s.Tag)}
+			}
+		}
+		return result, nil
 	case KindPreserve:
 		result, err := inner()
 		if err != nil {

@@ -374,11 +374,7 @@
       "type": "boolean",
       "value": "yes"
     },
-    "success": true,
-    "output": {
-      "value": "yes",
-      "configId": "verbose"
-    }
+    "success": false
   },
   {
     "schema": "zInitialSessionConfigOption",
@@ -778,5 +774,253 @@
         "terminal": false
       }
     }
+  },
+  {
+    "schema": "zMessageMcpRequest",
+    "input": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "sessionId": "s",
+      "toolCallId": "c"
+    },
+    "success": true,
+    "output": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "sessionId": "s",
+      "toolCallId": "c"
+    }
+  },
+  {
+    "schema": "zMessageMcpRequest",
+    "input": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "toolCallId": "c"
+    },
+    "success": false
+  },
+  {
+    "schema": "zMessageMcpRequest",
+    "input": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "toolCallId": "c",
+      "sessionId": null
+    },
+    "success": false
+  },
+  {
+    "schema": "zMessageMcpRequest",
+    "input": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "toolCallId": 42
+    },
+    "success": true,
+    "output": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call"
+    }
+  },
+  {
+    "schema": "zMessageMcpRequest",
+    "input": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "toolCallId": null,
+      "sessionId": null
+    },
+    "success": true,
+    "output": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "sessionId": null,
+      "toolCallId": null
+    }
+  },
+  {
+    "schema": "zMessageMcpRequest",
+    "input": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "sessionId": "s"
+    },
+    "success": true,
+    "output": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "sessionId": "s"
+    }
+  },
+  {
+    "schema": "zSetSessionConfigOptionRequest",
+    "input": {
+      "sessionId": "s",
+      "configId": "c",
+      "type": "boolean",
+      "value": "on"
+    },
+    "success": false
+  },
+  {
+    "schema": "zSetSessionConfigOptionRequest",
+    "input": {
+      "sessionId": "s",
+      "configId": "c",
+      "type": "boolean",
+      "value": true
+    },
+    "success": true,
+    "output": {
+      "type": "boolean",
+      "value": true,
+      "sessionId": "s",
+      "configId": "c"
+    }
+  },
+  {
+    "schema": "zSetSessionConfigOptionRequest",
+    "input": {
+      "sessionId": "s",
+      "configId": "c",
+      "type": "select",
+      "value": "on"
+    },
+    "success": true,
+    "output": {
+      "value": "on",
+      "sessionId": "s",
+      "configId": "c"
+    }
+  },
+  {
+    "schema": "zSetSessionConfigOptionRequest",
+    "input": {
+      "sessionId": "s",
+      "configId": "c",
+      "type": 7,
+      "value": "on"
+    },
+    "success": true,
+    "output": {
+      "value": "on",
+      "sessionId": "s",
+      "configId": "c"
+    }
+  },
+  {
+    "schema": "zSetSessionConfigOptionRequest",
+    "input": {
+      "sessionId": "s",
+      "configId": "c",
+      "value": "on"
+    },
+    "success": true,
+    "output": {
+      "value": "on",
+      "sessionId": "s",
+      "configId": "c"
+    }
+  },
+  {
+    "schema": "zInitialSessionConfigOption",
+    "input": {
+      "configId": "c",
+      "type": null,
+      "value": "on"
+    },
+    "success": true,
+    "output": {
+      "value": "on",
+      "configId": "c"
+    }
+  },
+  {
+    "schema": "zMcpServer",
+    "input": {
+      "name": "n",
+      "command": "/bin/x",
+      "args": [],
+      "env": []
+    },
+    "success": true,
+    "output": {
+      "name": "n",
+      "command": "/bin/x",
+      "args": [],
+      "env": []
+    }
+  },
+  {
+    "schema": "zMcpServer",
+    "input": {
+      "type": "stdio",
+      "name": "n",
+      "command": "/bin/x",
+      "args": [],
+      "env": []
+    },
+    "success": true,
+    "output": {
+      "name": "n",
+      "command": "/bin/x",
+      "args": [],
+      "env": []
+    }
+  },
+  {
+    "schema": "zMcpServer",
+    "input": {
+      "type": "future",
+      "name": "n",
+      "command": "/bin/x",
+      "args": [],
+      "env": []
+    },
+    "success": false
+  },
+  {
+    "schema": "zMcpServer",
+    "input": {
+      "type": null,
+      "name": "n",
+      "command": "/bin/x",
+      "args": [],
+      "env": []
+    },
+    "success": false
+  },
+  {
+    "schema": "zMcpServer",
+    "input": {
+      "type": 3,
+      "name": "n",
+      "command": "/bin/x",
+      "args": [],
+      "env": []
+    },
+    "success": false
+  },
+  {
+    "schema": "zMcpServer",
+    "input": {
+      "type": "http",
+      "name": "n",
+      "command": "/bin/x",
+      "args": [],
+      "env": []
+    },
+    "success": false
   }
 ]

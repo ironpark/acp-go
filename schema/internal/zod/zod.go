@@ -53,9 +53,13 @@ const (
 	KindSkipArray
 	KindObject
 	KindRecord
-	KindWideInt     // wideInt: a whole number without the safe-integer bound
-	KindNullDefault // defaultOnNull: null becomes Value, anything else meets Inner
-	KindExactlyOne  // exactlyOneByRequiredKeys: the one member whose Keys are all present
+	KindWideInt      // wideInt: a whole number without the safe-integer bound
+	KindNullDefault  // defaultOnNull: null becomes Value, anything else meets Inner
+	KindExactlyOne   // exactlyOneByRequiredKeys: the one member whose Keys are all present
+	KindForbidKeys   // forbidKeys: an object with none of the Tags keys, then Inner
+	KindReservedTags // untaggedFallback reserved: a string Tag in Tags is rejected, then Inner
+	KindAllowedTags  // untaggedFallback allowed: Tag is absent or a string in Tags, then Inner
+	KindCompanionKey // requireCompanionKey: a string Tag needs a string Tags[0] in what Inner made
 )
 
 // Rule is one node of a statically parsed Zod schema. Value is JSON for
@@ -180,6 +184,10 @@ func (l *linker) walk(s *Rule) {
 	case KindExactlyOne:
 		if len(s.Keys) != len(s.Members) {
 			panic("zod: exactlyOne needs one key list per member")
+		}
+	case KindCompanionKey:
+		if len(s.Tags) != 1 {
+			panic("zod: companionKey needs one companion key")
 		}
 	case KindDefault, KindCatch, KindRequiredCatch, KindNullDefault:
 		if s.Value != nil {

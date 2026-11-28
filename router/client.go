@@ -61,7 +61,7 @@ func (c *ClientConnector) WithV1(newClient func(*acp1.ClientSideConnection) acp1
 	return c
 }
 
-// WithV2 configures the draft ACP v2 client and the initialize request it
+// WithV2 configures the ACP v2 (preview) client and the initialize request it
 // sends. The request's ProtocolVersion is set for you; init may be nil.
 func (c *ClientConnector) WithV2(newClient func(*acp2.ClientSideConnection) acp2.Client, init *acp2.InitializeRequest) *ClientConnector {
 	c.v2 = &clientV2{newClient: newClient}

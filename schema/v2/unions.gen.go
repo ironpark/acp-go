@@ -395,7 +395,7 @@ func (v *ToolCallContentDiff) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return unmarshalTypeTagged(dec, "ToolCallContentDiff", "diff", (*toolCallContentDiffFields)(v))
 }
 
-// ToolCallContentTerminal is a display-only reference to an agent-owned terminal.
+// ToolCallContentTerminal is a display-only reference to an Agent-owned terminal.
 //
 // Terminal state and output are delivered separately through
 // `terminal_update` and `terminal_output_chunk` session updates.
@@ -430,7 +430,7 @@ func (v *ToolCallContentTerminal) UnmarshalJSONFrom(dec *jsontext.Decoder) error
 // A display-only reference to another session that this tool call operates on,
 // such as a subagent it created, delegated to, or is waiting on.
 //
-// The referenced session must already be known to the Client through ordinary
+// The referenced session MUST already be known to the Client through ordinary
 // session setup or a `subagent_update` announcement. The reference does not
 // establish ownership, grant any Client-initiated controls, or report that the
 // referenced session received or finished any work.
@@ -486,7 +486,7 @@ func (v ToolCallContentCustom) Tag() string { return v.Type }
 //     message updates or streamed chunks
 //   - Progress updates and results from tool calls
 //
-// This structure is compatible with the Model Context Protocol (MCP), so agents can
+// This structure is compatible with the Model Context Protocol (MCP), so Agents can
 // forward content from MCP tool outputs without transformation.
 //
 // See protocol docs: [Content]
@@ -619,9 +619,9 @@ func unmarshalContentBlockVariant(dec *jsontext.Decoder, out *ContentBlockVarian
 //
 // Text provided to or from an LLM.
 type ContentBlockText struct {
-	// Text payload carried by this content block.
+	// Text payload carried by this content block. It may be plain text or Markdown.
 	Text string `json:"text"`
-	// Optional annotations that help clients decide how to display or route this content.
+	// Optional annotations that help Clients decide how to display or route this content.
 	//
 	// Omitted and `null` are equivalent and mean no annotations are provided.
 	Annotations *Annotations `json:"annotations,omitzero"`
@@ -658,7 +658,7 @@ type ContentBlockImage struct {
 	//
 	// Omitted and `null` are equivalent and mean no URI is associated with the image.
 	URI *string `json:"uri,omitzero"`
-	// Optional annotations that help clients decide how to display or route this content.
+	// Optional annotations that help Clients decide how to display or route this content.
 	//
 	// Omitted and `null` are equivalent and mean no annotations are provided.
 	Annotations *Annotations `json:"annotations,omitzero"`
@@ -691,7 +691,7 @@ type ContentBlockAudio struct {
 	Data string `json:"data"`
 	// MIME type describing the encoded media payload.
 	MIMEType MediaType `json:"mimeType"`
-	// Optional annotations that help clients decide how to display or route this content.
+	// Optional annotations that help Clients decide how to display or route this content.
 	//
 	// Omitted and `null` are equivalent and mean no annotations are provided.
 	Annotations *Annotations `json:"annotations,omitzero"`
@@ -720,19 +720,20 @@ func (v *ContentBlockAudio) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 //
 // A link to a resource that the receiver may be able to read, included in a prompt or tool call result.
 type ContentBlockResourceLink struct {
-	// Human-readable name shown for this protocol object.
+	// Human-readable name shown for the linked resource, in plain text.
 	Name string `json:"name"`
 	// URI associated with this resource or media payload.
 	URI string `json:"uri"`
-	// Optional display title for end-user UI.
+	// Optional plain-text display title for the resource, intended for end users.
 	//
 	// Omitted and `null` are equivalent and mean no title is provided.
 	Title *string `json:"title,omitzero"`
-	// Optional human-readable details shown with this protocol object.
+	// Optional human-readable description shown with the link. It describes the resource
+	// contents in plain text.
 	//
 	// Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
-	// Optional set of sized icons that the client can display in a user interface.
+	// Optional set of sized icons that the Client can display in a user interface.
 	//
 	// Omitted and `null` are equivalent and mean no icons are provided.
 	Icons []Icon `json:"icons,omitzero"`
@@ -744,7 +745,7 @@ type ContentBlockResourceLink struct {
 	//
 	// Omitted and `null` are equivalent and mean the size is not known.
 	Size *uint64 `json:"size,omitzero"`
-	// Optional annotations that help clients decide how to display or route this content.
+	// Optional annotations that help Clients decide how to display or route this content.
 	//
 	// Omitted and `null` are equivalent and mean no annotations are provided.
 	Annotations *Annotations `json:"annotations,omitzero"`
@@ -775,7 +776,7 @@ func (v *ContentBlockResourceLink) UnmarshalJSONFrom(dec *jsontext.Decoder) erro
 type ContentBlockResource struct {
 	// Embedded resource payload, either text or binary data.
 	Resource EmbeddedResourceResource `json:"resource"`
-	// Optional annotations that help clients decide how to display or route this content.
+	// Optional annotations that help Clients decide how to display or route this content.
 	//
 	// Omitted and `null` are equivalent and mean no annotations are provided.
 	Annotations *Annotations `json:"annotations,omitzero"`
@@ -921,7 +922,7 @@ func (v *EmbeddedResourceResource) UnmarshalJSONFrom(dec *jsontext.Decoder) erro
 //
 // One file-level change described by a `Diff`.
 //
-// Structured change metadata lets clients identify affected files and
+// Structured change metadata lets Clients identify affected files and
 // operations without parsing the text patch.
 type DiffChange struct{ value DiffChangeVariant }
 
@@ -1234,20 +1235,21 @@ func (DiffChangeCustom) diffChangeVariant() {}
 // Tag returns the "operation" member.
 func (v DiffChangeCustom) Tag() string { return v.Operation }
 
-// CreateElicitationRequest is a request from the agent to elicit structured user input.
+// CreateElicitationRequest is a request from the Agent to elicit structured user input.
 //
-// The agent sends this to the client to request information from the user,
+// The Agent sends this to the Client to request information from the user,
 // either via a form or by directing them to a URL.
 // Elicitations are tied to a session (optionally a tool call) or a request.
 //
 // A session-scoped request follows the aggregate foreground-state contract:
-// agents SHOULD report `requires_action` when the whole foreground workflow is
+// Agents SHOULD report `requires_action` when the whole foreground workflow is
 // blocked on user action. Once reported, they MUST report `running` when progress
 // resumes, or `idle` if work ends without resuming. Independent background requests
 // and request-scoped elicitations do not themselves change session state.
 // Accepting a URL does not mean the external interaction completed.
 //
-// Agents SHOULD cancel pending elicitations no longer needed by cancelled work.
+// When an Agent stops waiting for an elicitation because its work was cancelled,
+// it MUST cancel the request with `$/cancel_request`.
 // The request's scope alone does not establish that dependency.
 //
 // See protocol docs: [Elicitation]
@@ -1449,11 +1451,11 @@ func unmarshalElicitationPropertySchemaVariant(dec *jsontext.Decoder, out *Elici
 // When `enum` or `oneOf` is set, this represents a single-select enum
 // with `"type": "string"`.
 type ElicitationPropertySchemaString struct {
-	// Optional title for the property.
+	// Optional plain-text label for this field in the form.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no title is provided.
 	Title *string `json:"title,omitzero"`
-	// Human-readable description.
+	// Plain-text help for the user filling out this field.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
@@ -1508,11 +1510,11 @@ func (v *ElicitationPropertySchemaString) UnmarshalJSONFrom(dec *jsontext.Decode
 //
 // Schema for number (floating-point) properties in an elicitation form.
 type ElicitationPropertySchemaNumber struct {
-	// Optional title for the property.
+	// Optional plain-text label for this field in the form.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no title is provided.
 	Title *string `json:"title,omitzero"`
-	// Human-readable description.
+	// Plain-text help for the user filling out this field.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
@@ -1553,11 +1555,11 @@ func (v *ElicitationPropertySchemaNumber) UnmarshalJSONFrom(dec *jsontext.Decode
 //
 // Schema for integer properties in an elicitation form.
 type ElicitationPropertySchemaInteger struct {
-	// Optional title for the property.
+	// Optional plain-text label for this field in the form.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no title is provided.
 	Title *string `json:"title,omitzero"`
-	// Human-readable description.
+	// Plain-text help for the user filling out this field.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
@@ -1598,11 +1600,11 @@ func (v *ElicitationPropertySchemaInteger) UnmarshalJSONFrom(dec *jsontext.Decod
 //
 // Schema for boolean properties in an elicitation form.
 type ElicitationPropertySchemaBoolean struct {
-	// Optional title for the property.
+	// Optional plain-text label for this field in the form.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no title is provided.
 	Title *string `json:"title,omitzero"`
-	// Human-readable description.
+	// Plain-text help for the user filling out this field.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
@@ -1635,11 +1637,11 @@ func (v *ElicitationPropertySchemaBoolean) UnmarshalJSONFrom(dec *jsontext.Decod
 //
 // Schema for multi-select (array) properties in an elicitation form.
 type ElicitationPropertySchemaArray struct {
-	// Optional title for the property.
+	// Optional plain-text label for this field in the form.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no title is provided.
 	Title *string `json:"title,omitzero"`
-	// Human-readable description.
+	// Plain-text help for the user filling out this field.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
@@ -1851,7 +1853,7 @@ func (TitledMultiSelectItems) Tag() string { return "" }
 // The zero value holds no payload: an omitzero field omits it, and encoding it
 // anywhere else fails.
 //
-// Form-based elicitation mode where the client renders a form from the provided schema.
+// Form-based elicitation mode where the Client renders a form from the provided schema.
 type ElicitationFormMode struct{ raw jsontext.Value }
 
 // ElicitationFormModeAlternative is the set of Go types ElicitationFormMode can hold.
@@ -1905,7 +1907,7 @@ func (v *ElicitationFormMode) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 // The zero value holds no payload: an omitzero field omits it, and encoding it
 // anywhere else fails.
 //
-// URL-based elicitation mode where the client directs the user to a URL.
+// URL-based elicitation mode where the Client directs the user to a URL.
 type ElicitationURLMode struct{ raw jsontext.Value }
 
 // ElicitationURLModeAlternative is the set of Go types ElicitationURLMode can hold.
@@ -2060,25 +2062,26 @@ func unmarshalAuthMethodVariant(dec *jsontext.Decoder, out *AuthMethodVariant) e
 //
 // Terminal-based authentication method.
 //
-// The client runs the configured agent program as a separate interactive
+// The Client runs the configured Agent program as a separate interactive
 // process for the user to authenticate via a TUI. Agents MUST advertise this
-// method only when the client enabled its terminal authentication capability.
+// method only when the Client enabled its terminal authentication capability.
 // A zero exit status signals success. Any other termination signals failure.
-// The client MUST NOT pass this method to `auth/login`.
+// The Client MUST NOT pass this method to `auth/login`.
 type AuthMethodTerminal struct {
 	// Unique identifier for this authentication method.
 	MethodID AuthMethodID `json:"methodId"`
-	// Human-readable name of the authentication method.
+	// Human-readable name of the authentication method, shown to users as plain text.
 	Name string `json:"name"`
 	// Optional human-readable description of this authentication method.
+	// May contain Markdown.
 	//
 	// Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
-	// Additional arguments to append to the configured agent invocation for terminal auth.
+	// Additional arguments to append to the configured Agent invocation for terminal auth.
 	Args []string `json:"args,omitzero"`
-	// Additional environment variables to set on the configured agent invocation for terminal auth.
-	// Names MUST be unique. These values override same-named variables in the
-	// base launch configuration.
+	// Additional environment variables to set on the configured Agent invocation for terminal auth.
+	// Names SHOULD be unique, and otherwise the last entry wins. These values override
+	// same-named variables in the base launch configuration.
 	Env []EnvVariable `json:"env,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -2109,9 +2112,10 @@ func (v *AuthMethodTerminal) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 type AuthMethodAgent struct {
 	// Unique identifier for this authentication method.
 	MethodID AuthMethodID `json:"methodId"`
-	// Human-readable name of the authentication method.
+	// Human-readable name of the authentication method, shown to users as plain text.
 	Name string `json:"name"`
 	// Optional human-readable description of this authentication method.
+	// May contain Markdown.
 	//
 	// Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
@@ -2146,7 +2150,7 @@ type AuthMethodCustom struct {
 	Type string `json:"type"`
 	// Unique identifier for this authentication method.
 	MethodID AuthMethodID `json:"methodId"`
-	// Human-readable name of the authentication method.
+	// Human-readable name of the authentication method, shown to users as plain text.
 	Name                 string                    `json:"name"`
 	AdditionalProperties map[string]jsontext.Value `json:",embed"`
 }
@@ -2268,11 +2272,12 @@ type SessionConfigOptionSelect struct {
 	// The set of selectable options. MUST contain at least one value, and each `value` MUST be
 	// unique within the option, including across groups.
 	Options SessionConfigSelectOptions `json:"options"`
-	// Unique identifier for the configuration option.
+	// Identifier for the configuration option. MUST be unique within `configOptions`.
 	ConfigID SessionConfigID `json:"configId"`
-	// Human-readable label for the option.
+	// Human-readable label the Client can display for the option, in plain text.
 	Name string `json:"name"`
 	// Optional description for the Client to display to the user.
+	// May contain Markdown.
 	//
 	// Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
@@ -2305,11 +2310,12 @@ func (v *SessionConfigOptionSelect) UnmarshalJSONFrom(dec *jsontext.Decoder) err
 type SessionConfigOptionBoolean struct {
 	// The current value of the boolean option.
 	CurrentValue bool `json:"currentValue"`
-	// Unique identifier for the configuration option.
+	// Identifier for the configuration option. MUST be unique within `configOptions`.
 	ConfigID SessionConfigID `json:"configId"`
-	// Human-readable label for the option.
+	// Human-readable label the Client can display for the option, in plain text.
 	Name string `json:"name"`
 	// Optional description for the Client to display to the user.
+	// May contain Markdown.
 	//
 	// Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
@@ -2346,11 +2352,12 @@ type SessionConfigOptionCustom struct {
 	// extensions. Unknown values that do not begin with `_` are reserved for
 	// future ACP variants.
 	Type string `json:"type"`
-	// Unique identifier for the configuration option.
+	// Identifier for the configuration option. MUST be unique within `configOptions`.
 	ConfigID SessionConfigID `json:"configId"`
-	// Human-readable label for the option.
+	// Human-readable label the Client can display for the option, in plain text.
 	Name string `json:"name"`
 	// Optional description for the Client to display to the user.
+	// May contain Markdown.
 	//
 	// Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
@@ -2422,7 +2429,7 @@ func (v *SessionConfigSelectOptions) UnmarshalJSONFrom(dec *jsontext.Decoder) er
 	return nil
 }
 
-// AvailableCommand is a command the agent advertises to the client.
+// AvailableCommand is a command the Agent advertises to the Client.
 //
 // The `type` field acts as the discriminator in the serialized JSON form.
 //
@@ -2535,11 +2542,12 @@ func unmarshalAvailableCommandVariant(dec *jsontext.Decoder, out *AvailableComma
 //
 // The `type` discriminator value is `command`.
 type AvailableCommandCommand struct {
-	// Command name without the leading `/` (e.g., `create_plan`, `research_codebase`).
+	// Plain-text command name without the leading `/`, such as `create_plan` or `research_codebase`.
 	//
 	// MUST NOT contain whitespace and MUST be unique within the command list.
 	Name string `json:"name"`
 	// Human-readable description of what the command does.
+	// May contain Markdown.
 	Description string `json:"description"`
 	// Input for the command if required
 	//
@@ -2582,13 +2590,14 @@ func (v *AvailableCommandCommand) UnmarshalJSONFrom(dec *jsontext.Decoder) error
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type AvailableCommandSkill struct {
-	// Skill name. The Client uses it to refer to the skill in a `skill` content block.
+	// Plain-text skill name. The Client uses it to refer to the skill in a `skill` content block.
 	//
 	// MUST NOT contain whitespace and MUST be unique within the command list,
 	// across commands and skills. It need not match the `name` in the skill's
 	// frontmatter.
 	Name string `json:"name"`
 	// Human-readable description of what the skill does, shown to users.
+	// May contain Markdown.
 	Description string `json:"description"`
 	// The absolute path of the file that defines the skill, normally its
 	// `SKILL.md`, on the machine the Agent runs on.
@@ -2625,9 +2634,10 @@ type AvailableCommandCustom struct {
 	// extensions. Unknown values that do not begin with `_` are reserved for
 	// future ACP variants.
 	Type string `json:"type"`
-	// Command name. MUST NOT contain whitespace and MUST be unique within the command list.
+	// Plain-text command name. MUST NOT contain whitespace and MUST be unique within the command list.
 	Name string `json:"name"`
 	// Human-readable description of what the command does.
+	// May contain Markdown.
 	Description          string                    `json:"description"`
 	AdditionalProperties map[string]jsontext.Value `json:",embed"`
 }
@@ -2739,7 +2749,8 @@ func unmarshalAvailableCommandInputVariant(dec *jsontext.Decoder, out *Available
 //
 // All text that was typed after the command name is provided as input.
 type AvailableCommandInputText struct {
-	// A hint to display when the input hasn't been provided yet
+	// Plain-text hint about the input the command expects. The Client can display it
+	// when the user hasn't provided input yet.
 	Hint string `json:"hint"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -2780,13 +2791,13 @@ func (v AvailableCommandInputCustom) Tag() string { return v.Type }
 
 // StateUpdate is a snapshot of the session's aggregate foreground activity.
 //
-// Foreground work is the agent's active response or workflow in the session,
+// Foreground work is the Agent's active response or workflow in the session,
 // including model processing, tool execution, and waiting for user action needed
-// to continue that work. It can start with a prompt or be agent-initiated, for
+// to continue that work. It can start with a prompt or be Agent-initiated, for
 // example to pursue an ongoing goal or follow up on a completed background task.
-// Either way, the agent MUST report `running` when foreground work starts,
+// Either way, the Agent MUST report `running` when foreground work starts,
 // or `requires_action` if it starts blocked on user action, and `idle` when it
-// ends. The agent SHOULD include a stop reason on that idle update.
+// ends. The Agent SHOULD include a stop reason on that idle update.
 // Agent-initiated work does not require a prompt request or a synthetic user
 // message.
 //
@@ -2799,7 +2810,7 @@ func (v AvailableCommandInputCustom) Tag() string { return v.Type }
 // completion, do not by themselves change this state. A permission request only
 // warrants `requires_action` when foreground work is blocked on user action.
 //
-// The agent SHOULD report `requires_action` when the foreground workflow as a
+// The Agent SHOULD report `requires_action` when the foreground workflow as a
 // whole cannot progress without user action, including permissions or elicitations.
 // Once reported, it MUST report `running` when progress resumes, or `idle` when
 // work ends without resuming.
@@ -2811,9 +2822,9 @@ func (v AvailableCommandInputCustom) Tag() string { return v.Type }
 // Resume MUST send a current-state snapshot after any replay and before its
 // response. The snapshot reports foreground state after resuming.
 // The response alone does not imply idle.
-// Repeated snapshots are idempotent, not additional work, completions, or usage.
+// Repeated snapshots are idempotent, not additional work or completions.
 // A repeated state may carry updated information without another state transition.
-// The agent MUST report `idle` when no foreground activity remains. Completing
+// The Agent MUST report `idle` when no foreground activity remains. Completing
 // an individual activity while other foreground work continues does not require
 // an idle boundary. Local commands use the same lifecycle even without model work.
 //
@@ -2942,7 +2953,7 @@ type StateUpdateRunning struct {
 	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
 	// background work, not that nothing is running. `[]` means no background work is
 	// running. An Agent that reports background work MUST include it on every state
-	// update for the session. A malformed list is treated as not reported.
+	// update for the session.
 	//
 	// See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#background-work)
 	Background []BackgroundWork `json:"background,omitzero"`
@@ -2993,7 +3004,7 @@ func (v *StateUpdateIdle) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 // Agents SHOULD report this state when foreground work cannot progress without
 // user action. Pending permissions or elicitations alone do not imply this
 // state if other foreground work can progress, or if the requests belong only
-// to independent background activity. Once reported, agents MUST report
+// to independent background activity. Once reported, Agents MUST report
 // `running` when progress resumes, or `idle` if the work ends without resuming.
 // Responding to one request does not itself imply `running`.
 type StateUpdateRequiresAction struct {
@@ -3002,7 +3013,7 @@ type StateUpdateRequiresAction struct {
 	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
 	// background work, not that nothing is running. `[]` means no background work is
 	// running. An Agent that reports background work MUST include it on every state
-	// update for the session. A malformed list is treated as not reported.
+	// update for the session.
 	//
 	// See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#background-work)
 	Background []BackgroundWork `json:"background,omitzero"`
@@ -3029,16 +3040,16 @@ func (v *StateUpdateRequiresAction) UnmarshalJSONFrom(dec *jsontext.Decoder) err
 
 // StateUpdateUnknown is the Agent cannot currently determine foreground activity.
 //
-// Report this when activity becomes unobservable, not merely because the session
-// has been quiet. The Client MUST stop presenting the previous state as confirmed
-// current activity, but may retain it as last known. A later state replaces this
-// snapshot normally.
+// The Agent MUST report this when it can no longer observe the session's
+// foreground work. Silence alone is not lost observability. The Client MUST
+// stop presenting the previous state as confirmed current activity, but MAY
+// retain it as last known. A later state replaces this snapshot normally.
 //
 // This is not a task outcome or session closure. It does not cancel work, resolve
 // pending requests, or revoke capabilities. If a control is no longer available,
 // the Agent updates the capabilities explicitly. Unfinished tool calls and
-// terminals stay as last reported. The Agent does not invent a final status
-// for them, and Clients do not present them as confirmed live activity.
+// terminals stay as last reported. The Agent MUST NOT invent a final status
+// for them, and Clients MUST NOT present them as confirmed live activity.
 //
 // StateUpdateUnknown is the StateUpdate variant with state "unknown".
 type StateUpdateUnknown struct {
@@ -3047,7 +3058,7 @@ type StateUpdateUnknown struct {
 	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
 	// background work, not that nothing is running. `[]` means no background work is
 	// running. An Agent that reports background work MUST include it on every state
-	// update for the session. A malformed list is treated as not reported.
+	// update for the session.
 	//
 	// See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#background-work)
 	Background []BackgroundWork `json:"background,omitzero"`
@@ -3097,7 +3108,8 @@ func (v StateUpdateCustom) Tag() string { return v.State }
 // Items reference entities the Client already tracks. The Agent MUST announce each item
 // before the first snapshot that lists it, and MUST report a terminal's `exitStatus` or a
 // tool call's final status before the snapshot that removes it. Each piece of work is
-// listed once: process-backed work is listed as its terminal, not also as its tool call.
+// listed once: process-backed work is listed as its terminal, and the Agent MUST NOT
+// also list a tool call whose only live work is a listed terminal.
 //
 // See protocol docs: [Background Work]
 //
@@ -3305,7 +3317,7 @@ func (v BackgroundWorkCustom) Tag() string { return v.Type }
 // Use [ErrorData.As] to read one alternative and [NewErrorData] to build one.
 // The zero value holds no payload and encodes as null.
 //
-// Schema for [ErrorData]: the shapes ACP defines, or any other value.
+// Schema for the `data` field of an error: the shapes ACP defines, or any other value.
 type ErrorData struct{ raw jsontext.Value }
 
 // ErrorDataAlternative is the set of Go types ErrorData can hold.
@@ -3363,10 +3375,9 @@ func (v *ErrorData) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 //
 // Agents SHOULD include a `stopReason` when the idle transition ends foreground
 // work. An idle update that does not end foreground work need not include one.
-// Receivers treat an omitted, `null`, or malformed `stopReason` as the agent not
-// reporting one.
+// Receivers treat an omitted or `null` `stopReason` as the Agent not reporting one.
 // Repeated or resume snapshots may carry the last stop reason for context.
-// They MUST NOT be counted as new completions, cancellations, or additional usage.
+// They MUST NOT be counted as new completions or cancellations.
 type IdleStateUpdate struct{ value IdleStateUpdateVariant }
 
 // IdleStateUpdateVariant is implemented by [IdleStateUpdateEndTurn], [IdleStateUpdateMaxTokens], [IdleStateUpdateMaxTurnRequests], [IdleStateUpdateRefusal], [IdleStateUpdateCancelled], [IdleStateUpdateError], [IdleStateUpdateCustom], [IdleStateUpdateUntagged].
@@ -3505,8 +3516,9 @@ func unmarshalIdleStateUpdateVariant(dec *jsontext.Decoder, out *IdleStateUpdate
 type IdleStateUpdateEndTurn struct {
 	// Token usage for completed foreground work.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent is not reporting token
-	// usage for this state update.
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting token
+	// usage for this state update. A repeated or resume snapshot that carries it MUST NOT
+	// be counted as additional usage.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Usage *Usage `json:"usage,omitzero"`
@@ -3515,7 +3527,7 @@ type IdleStateUpdateEndTurn struct {
 	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
 	// background work, not that nothing is running. `[]` means no background work is
 	// running. An Agent that reports background work MUST include it on every state
-	// update for the session. A malformed list is treated as not reported.
+	// update for the session.
 	//
 	// See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#background-work)
 	Background []BackgroundWork `json:"background,omitzero"`
@@ -3544,8 +3556,9 @@ func (v *IdleStateUpdateEndTurn) UnmarshalJSONFrom(dec *jsontext.Decoder) error 
 type IdleStateUpdateMaxTokens struct {
 	// Token usage for completed foreground work.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent is not reporting token
-	// usage for this state update.
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting token
+	// usage for this state update. A repeated or resume snapshot that carries it MUST NOT
+	// be counted as additional usage.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Usage *Usage `json:"usage,omitzero"`
@@ -3554,7 +3567,7 @@ type IdleStateUpdateMaxTokens struct {
 	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
 	// background work, not that nothing is running. `[]` means no background work is
 	// running. An Agent that reports background work MUST include it on every state
-	// update for the session. A malformed list is treated as not reported.
+	// update for the session.
 	//
 	// See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#background-work)
 	Background []BackgroundWork `json:"background,omitzero"`
@@ -3583,8 +3596,9 @@ func (v *IdleStateUpdateMaxTokens) UnmarshalJSONFrom(dec *jsontext.Decoder) erro
 type IdleStateUpdateMaxTurnRequests struct {
 	// Token usage for completed foreground work.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent is not reporting token
-	// usage for this state update.
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting token
+	// usage for this state update. A repeated or resume snapshot that carries it MUST NOT
+	// be counted as additional usage.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Usage *Usage `json:"usage,omitzero"`
@@ -3593,7 +3607,7 @@ type IdleStateUpdateMaxTurnRequests struct {
 	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
 	// background work, not that nothing is running. `[]` means no background work is
 	// running. An Agent that reports background work MUST include it on every state
-	// update for the session. A malformed list is treated as not reported.
+	// update for the session.
 	//
 	// See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#background-work)
 	Background []BackgroundWork `json:"background,omitzero"`
@@ -3622,8 +3636,9 @@ func (v *IdleStateUpdateMaxTurnRequests) UnmarshalJSONFrom(dec *jsontext.Decoder
 type IdleStateUpdateRefusal struct {
 	// Token usage for completed foreground work.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent is not reporting token
-	// usage for this state update.
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting token
+	// usage for this state update. A repeated or resume snapshot that carries it MUST NOT
+	// be counted as additional usage.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Usage *Usage `json:"usage,omitzero"`
@@ -3632,7 +3647,7 @@ type IdleStateUpdateRefusal struct {
 	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
 	// background work, not that nothing is running. `[]` means no background work is
 	// running. An Agent that reports background work MUST include it on every state
-	// update for the session. A malformed list is treated as not reported.
+	// update for the session.
 	//
 	// See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#background-work)
 	Background []BackgroundWork `json:"background,omitzero"`
@@ -3661,8 +3676,9 @@ func (v *IdleStateUpdateRefusal) UnmarshalJSONFrom(dec *jsontext.Decoder) error 
 type IdleStateUpdateCancelled struct {
 	// Token usage for completed foreground work.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent is not reporting token
-	// usage for this state update.
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting token
+	// usage for this state update. A repeated or resume snapshot that carries it MUST NOT
+	// be counted as additional usage.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Usage *Usage `json:"usage,omitzero"`
@@ -3671,7 +3687,7 @@ type IdleStateUpdateCancelled struct {
 	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
 	// background work, not that nothing is running. `[]` means no background work is
 	// running. An Agent that reports background work MUST include it on every state
-	// update for the session. A malformed list is treated as not reported.
+	// update for the session.
 	//
 	// See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#background-work)
 	Background []BackgroundWork `json:"background,omitzero"`
@@ -3700,13 +3716,14 @@ func (v *IdleStateUpdateCancelled) UnmarshalJSONFrom(dec *jsontext.Decoder) erro
 type IdleStateUpdateError struct {
 	// The failure, as a JSON-RPC error object.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent is not reporting failure details.
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting failure details.
 	// Agents SHOULD include it.
 	Error *Error `json:"error,omitzero"`
 	// Token usage for completed foreground work.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent is not reporting token
-	// usage for this state update.
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting token
+	// usage for this state update. A repeated or resume snapshot that carries it MUST NOT
+	// be counted as additional usage.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Usage *Usage `json:"usage,omitzero"`
@@ -3715,7 +3732,7 @@ type IdleStateUpdateError struct {
 	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
 	// background work, not that nothing is running. `[]` means no background work is
 	// running. An Agent that reports background work MUST include it on every state
-	// update for the session. A malformed list is treated as not reported.
+	// update for the session.
 	//
 	// See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#background-work)
 	Background []BackgroundWork `json:"background,omitzero"`
@@ -3744,14 +3761,15 @@ func (v *IdleStateUpdateError) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 type IdleStateUpdateCustom struct {
 	// Why foreground work stopped. The value selects one of this type's variants, which may add fields of their own.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent is not reporting a stop reason; a malformed value is treated the same way.
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting a stop reason.
 	//
 	// See protocol docs: [Stop Reasons](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#stop-reasons)
 	StopReason string `json:"stopReason"`
 	// Token usage for completed foreground work.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent is not reporting token
-	// usage for this state update.
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting token
+	// usage for this state update. A repeated or resume snapshot that carries it MUST NOT
+	// be counted as additional usage.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Usage *Usage `json:"usage,omitzero"`
@@ -3760,7 +3778,7 @@ type IdleStateUpdateCustom struct {
 	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
 	// background work, not that nothing is running. `[]` means no background work is
 	// running. An Agent that reports background work MUST include it on every state
-	// update for the session. A malformed list is treated as not reported.
+	// update for the session.
 	//
 	// See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#background-work)
 	Background []BackgroundWork `json:"background,omitzero"`
@@ -3778,8 +3796,9 @@ func (v IdleStateUpdateCustom) Tag() string { return v.StopReason }
 type IdleStateUpdateUntagged struct {
 	// Token usage for completed foreground work.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent is not reporting token
-	// usage for this state update.
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting token
+	// usage for this state update. A repeated or resume snapshot that carries it MUST NOT
+	// be counted as additional usage.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Usage *Usage `json:"usage,omitzero"`
@@ -3788,7 +3807,7 @@ type IdleStateUpdateUntagged struct {
 	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting
 	// background work, not that nothing is running. `[]` means no background work is
 	// running. An Agent that reports background work MUST include it on every state
-	// update for the session. A malformed list is treated as not reported.
+	// update for the session.
 	//
 	// See protocol docs: [Background Work](https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#background-work)
 	Background []BackgroundWork `json:"background,omitzero"`
@@ -4178,7 +4197,7 @@ func (v *SessionUpdateAgentMessageChunk) UnmarshalJSONFrom(dec *jsontext.Decoder
 	return unmarshalSessionUpdateTagged(dec, "SessionUpdateAgentMessageChunk", "agent_message_chunk", (*sessionUpdateAgentMessageChunkFields)(v))
 }
 
-// SessionUpdateAgentMessage is an agent message upsert.
+// SessionUpdateAgentMessage is an Agent message upsert.
 //
 // Only `messageId` is required. `content` has patch semantics:
 // an omitted field leaves existing message content unchanged, `null` clears the
@@ -4251,7 +4270,7 @@ func (v *SessionUpdateAgentThoughtChunk) UnmarshalJSONFrom(dec *jsontext.Decoder
 	return unmarshalSessionUpdateTagged(dec, "SessionUpdateAgentThoughtChunk", "agent_thought_chunk", (*sessionUpdateAgentThoughtChunkFields)(v))
 }
 
-// SessionUpdateAgentThought is an agent thought or reasoning message upsert.
+// SessionUpdateAgentThought is an Agent thought or reasoning message upsert.
 //
 // Only `messageId` is required. `content` has patch semantics:
 // an omitted field leaves existing thought content unchanged, `null` clears the
@@ -4355,16 +4374,16 @@ type SessionUpdateToolCallUpdate struct {
 	//
 	// This field is optional and has patch semantics. Omission means no
 	// change, `null` clears the name, and a string replaces it. For a tool
-	// call ID the client has not seen before, omission or `null` means that no
+	// call ID the Client has not seen before, omission or `null` means that no
 	// tool name is available.
 	Name optional.Value[string] `json:"name,omitzero"`
-	// Human-readable title describing what the tool is doing.
+	// Human-readable plain-text title describing what the tool is doing.
 	//
 	// Omission leaves the title unchanged, `null` unsets it, and a string replaces it.
 	// A new tool call starts without a title.
 	Title optional.Value[string] `json:"title,omitzero"`
 	// The category of tool being invoked.
-	// Helps clients choose appropriate icons and UI treatment.
+	// Helps Clients choose appropriate icons and UI treatment.
 	//
 	// Omission leaves the kind unchanged, `null` resets it to `other`, and a value replaces it.
 	// A new tool call starts as `other`.
@@ -4378,7 +4397,7 @@ type SessionUpdateToolCallUpdate struct {
 	// Content produced by the tool call.
 	Content optional.Value[[]ToolCallContent] `json:"content,omitzero"`
 	// File locations affected by this tool call.
-	// Enables "follow-along" features in clients.
+	// Enables "follow-along" features in Clients.
 	Locations optional.Value[[]ToolCallLocation] `json:"locations,omitzero"`
 	// Raw input parameters sent to the tool.
 	RawInput jsontext.Value `json:"rawInput,omitzero"`
@@ -4412,7 +4431,7 @@ func (v *SessionUpdateToolCallUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) e
 	return unmarshalSessionUpdateTagged(dec, "SessionUpdateToolCallUpdate", "tool_call_update", (*sessionUpdateToolCallUpdateFields)(v))
 }
 
-// SessionUpdateTerminalUpdate is an upsert for the stored state of an agent-owned terminal.
+// SessionUpdateTerminalUpdate is an upsert for the stored state of an Agent-owned terminal.
 //
 // Only `terminalId` is required. Other fields have patch
 // semantics: omitted fields leave the stored value unchanged, `null` clears
@@ -4465,7 +4484,7 @@ func (v *SessionUpdateTerminalUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) e
 	return unmarshalSessionUpdateTagged(dec, "SessionUpdateTerminalUpdate", "terminal_update", (*sessionUpdateTerminalUpdateFields)(v))
 }
 
-// SessionUpdateTerminalOutputChunk is a chunk of bytes appended to an agent-owned terminal's output.
+// SessionUpdateTerminalOutputChunk is a chunk of bytes appended to an Agent-owned terminal's output.
 //
 // SessionUpdateTerminalOutputChunk is the SessionUpdate variant with sessionUpdate "terminal_output_chunk".
 type SessionUpdateTerminalOutputChunk struct {
@@ -4498,7 +4517,7 @@ func (v *SessionUpdateTerminalOutputChunk) UnmarshalJSONFrom(dec *jsontext.Decod
 //
 // SessionUpdatePlanUpdate is the SessionUpdate variant with sessionUpdate "plan_update".
 type SessionUpdatePlanUpdate struct {
-	// The updated plan content.
+	// Replaces the whole plan with this `planId`, even if its `type` changes.
 	Plan PlanUpdateContent `json:"plan"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -4524,10 +4543,8 @@ func (v *SessionUpdatePlanUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) error
 // SessionUpdatePlanRemoved is the SessionUpdate variant with sessionUpdate "plan_removed".
 //
 // Removal notice for a plan identified by ID.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type SessionUpdatePlanRemoved struct {
-	// The plan ID to remove.
+	// The plan ID to remove. Clients MUST ignore a removal for an unknown ID.
 	PlanID PlanID `json:"planId"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -4554,7 +4571,7 @@ func (v *SessionUpdatePlanRemoved) UnmarshalJSONFrom(dec *jsontext.Decoder) erro
 //
 // Available commands are ready or have changed
 type SessionUpdateAvailableCommandsUpdate struct {
-	// Commands the agent can execute.
+	// Commands the Agent can execute.
 	AvailableCommands []AvailableCommand `json:"availableCommands"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -4615,7 +4632,7 @@ func (v *SessionUpdateConfigOptionUpdate) UnmarshalJSONFrom(dec *jsontext.Decode
 // corresponding value. A concrete `_meta` object patches the stored metadata by
 // top-level key.
 type SessionUpdateSessionInfoUpdate struct {
-	// Human-readable title for the session. Set to null to clear.
+	// Human-readable title for the session, in plain text. Set to `null` to clear.
 	Title optional.Value[string] `json:"title,omitzero"`
 	// RFC 3339 timestamp of last activity. Set to null to clear.
 	UpdatedAt optional.Value[string] `json:"updatedAt,omitzero"`
@@ -4654,8 +4671,10 @@ type SessionUpdateUsageUpdate struct {
 	//
 	// Omitted leaves the last reported cost unchanged. `null` clears it. A value replaces it.
 	Cost optional.Value[Cost] `json:"cost,omitzero"`
-	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
-	Meta Meta `json:"_meta,omitzero"`
+	// Omitted leaves the stored metadata unchanged. `null` clears it. An object patches the stored metadata by top-level key: keys it omits are unchanged, a key set to `null` is removed, and any other value replaces that key's stored value without merging nested objects. Beyond this patch rule, implementations MUST NOT assign meaning to keys they do not recognize.
+	//
+	// See protocol docs: [Metadata Patches](https://agentclientprotocol.com/protocol/v2/draft/extensibility#metadata-patches)
+	Meta optional.Value[Meta] `json:"_meta,omitzero"`
 }
 
 func (SessionUpdateUsageUpdate) sessionUpdateVariant() {}
@@ -4679,9 +4698,9 @@ func (v *SessionUpdateUsageUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) erro
 //
 // Fire-and-forget information for the user.
 //
-// Notices are live events rather than session history. Agents must not rely on
+// Notices are live events rather than session history. Agents MUST NOT rely on
 // a notice being received, displayed, or seen by the user.
-// No Client capability is required, and unsupported Clients may ignore notices.
+// No Client capability is required, and Clients MAY ignore notices.
 //
 // See protocol docs: [Session Notices]
 //
@@ -4719,8 +4738,9 @@ func (v *SessionUpdateNotice) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 // SessionUpdateCompactionUpdate is a context compaction upsert. The first notification fixes the compaction's
 // timeline position. Later updates with the same ID patch that entity in place.
 //
-// `summary`, `error`, and `_meta` have patch semantics: omission leaves the
-// stored value unchanged, `null` clears it, and a concrete value replaces it.
+// Only `compactionId` is required. `status`, `summary`, `error`, and `_meta` have
+// patch semantics: omission leaves the stored value unchanged, `null` clears it
+// or resets it to its default, and a concrete value replaces it.
 // `summary: []` also clears the summary. A concrete `_meta` object patches the
 // stored metadata by top-level key instead of replacing it.
 //
@@ -4729,10 +4749,13 @@ type SessionUpdateCompactionUpdate struct {
 	// The Agent-owned ID of this compaction, unique within the session.
 	CompactionID CompactionID `json:"compactionId"`
 	// Current lifecycle status.
-	Status CompactionStatus `json:"status"`
+	//
+	// Omission leaves the status unchanged, `null` resets it to `in_progress`, and a value
+	// replaces it. A new compaction starts as `in_progress`.
+	Status optional.Value[CompactionStatus] `json:"status,omitzero"`
 	// Complete replacement user-displayable summary content for the compaction.
 	Summary optional.Value[[]ContentBlock] `json:"summary,omitzero"`
-	// Human-readable error details for the compaction.
+	// Human-readable details of a compaction error, in plain text.
 	Error optional.Value[string] `json:"error,omitzero"`
 	// Omitted leaves the stored metadata unchanged. `null` clears it. An object patches the stored metadata by top-level key: keys it omits are unchanged, a key set to `null` is removed, and any other value replaces that key's stored value without merging nested objects. Beyond this patch rule, implementations MUST NOT assign meaning to keys they do not recognize.
 	//
@@ -4791,15 +4814,18 @@ func (v *SessionUpdateCompactionSummaryChunk) UnmarshalJSONFrom(dec *jsontext.De
 //
 // Marks the end of the history replay requested by `session/resume`.
 //
-// The Agent sends this once on a session for each `session/resume` request
+// The Agent MUST send this exactly once on a session for each `session/resume` request
 // with a `replayFrom` cursor, after the last replayed update for that session
-// and before the response. It sends it for an empty history too. Every update
-// for the session between the request and this update is replayed history.
-// Every update after it is not.
+// and before the response, even for an empty replay. After receiving the
+// request, the Agent MUST hold live updates for the session during replay.
+// If the session is already active on the connection, a live update the Agent
+// sent earlier can still arrive after the Client sends the request. The marker
+// signals the end of the requested replay, not its start. A full replay covers
+// all the history the Agent retained for that session.
 //
-// The Agent does not send it when `replayFrom` is omitted or `null`, or when
-// it cannot finish the replay. A resume that ends without it delivered a
-// truncated replay.
+// The Agent MUST NOT send it when `replayFrom` is omitted or `null`, or when
+// it cannot finish the replay. A replay that ends without it and without a
+// successful response is truncated.
 //
 // See protocol docs: [Replay Complete]
 //
@@ -4846,8 +4872,7 @@ type SessionUpdatePromptSuggestionsUpdate struct {
 	// The suggestions the Client can offer, ordered most likely first.
 	//
 	// Required and non-null. An empty list withdraws the suggestions the
-	// Client is offering. A Client skips an entry it cannot parse and keeps
-	// the rest.
+	// Client is offering.
 	Suggestions []PromptSuggestion `json:"suggestions"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -4932,9 +4957,9 @@ func (v *SessionUpdateCursorUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) err
 // `sessionId` announces the child and MUST be sent
 // before any live request or notification bearing the child's session ID,
 // including messages naming it as sender or recipient. Child events are
-// delivered automatically. No separate child load, resume, or subscription is needed.
+// delivered automatically. No separate child resume or subscription is needed.
 // Understanding this update, registering child sessions, and applying their
-// operation restrictions are baseline v2 requirements. No Client capability
+// operation restrictions are baseline requirements. No Client capability
 // is required.
 //
 // Only `sessionId` is required. Other fields have
@@ -4951,8 +4976,8 @@ func (v *SessionUpdateCursorUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) err
 // child. Agents SHOULD mirror known child state changes in the parent's
 // `state` using the same `StateUpdate` snapshot as the
 // ordinary `state_update` notification on the child session. This reports
-// child state, not a separate parent-owned lifecycle. Consumers should
-// treat duplicate reports idempotently.
+// child state, not a separate parent-owned lifecycle. Clients MUST
+// apply duplicate reports idempotently.
 // Completing or cancelling work does not end the association: the parent may
 // message the same child again. Individual messages and their outcomes do not
 // change this association.
@@ -4965,12 +4990,13 @@ func (v *SessionUpdateCursorUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) err
 type SessionUpdateSubagentUpdate struct {
 	// The opaque session ID identifying the child in all ACP messages.
 	SessionID SessionID `json:"sessionId"`
-	// The parent's human-readable display title for this child. It need not be unique.
+	// The parent's human-readable display title for this child, in plain text. It need not be unique.
 	//
 	// Optional and nullable. Omitted means unchanged. `null` clears it. If no
 	// title is set, the Client chooses a fallback presentation.
 	Title optional.Value[string] `json:"title,omitzero"`
 	// The parent's human-readable description of the child's role or purpose.
+	// May contain Markdown.
 	//
 	// Optional and nullable. Omitted means unchanged. `null` clears it. This is
 	// current display metadata, not the history of instructions sent to the child.
@@ -4992,7 +5018,7 @@ type SessionUpdateSubagentUpdate struct {
 	// reported value. While unset, the child inherits its immediate parent's
 	// effective working directory.
 	Cwd optional.Value[AbsolutePath] `json:"cwd,omitzero"`
-	// Additional workspace roots for the child. Each path must be absolute.
+	// Additional workspace roots for the child. Each path MUST be absolute.
 	//
 	// Optional and nullable. Omitted means unchanged. `null` clears the
 	// reported value. While unset, the child inherits its immediate parent's
@@ -5235,8 +5261,8 @@ type PlanUpdateContentItems struct {
 	PlanID PlanID `json:"planId"`
 	// The list of tasks to be accomplished.
 	//
-	// When updating an item-based plan, the agent must send a complete list of all entries
-	// with their current status. The client replaces that plan with each update.
+	// The Agent MUST send all entries with their current status.
+	// The Client MUST replace the checklist with this `planId` on each update.
 	Entries []PlanEntry `json:"entries"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -5259,20 +5285,19 @@ func (v *PlanUpdateContentItems) UnmarshalJSONFrom(dec *jsontext.Decoder) error 
 	return unmarshalTypeTagged(dec, "PlanUpdateContentItems", "items", (*planUpdateContentItemsFields)(v))
 }
 
-// PlanUpdateContentMarkdown is a plan represented as raw markdown content.
+// PlanUpdateContentMarkdown is a plan represented as Markdown.
 //
 // PlanUpdateContentMarkdown is the PlanUpdateContent variant with type "markdown".
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type PlanUpdateContentMarkdown struct {
 	// The plan ID to update.
 	PlanID PlanID `json:"planId"`
-	// Markdown content for the plan.
+	// The complete plan as Markdown, not just the text that changed.
 	Content string `json:"content"`
 	// The absolute path of the file that holds this plan.
 	//
-	// Omitted and `null` are equivalent and mean the plan has no file. `content` is the
-	// plan to display whether or not `path` is set. Clients can use `path` to open the file.
+	// Omitted and `null` both mean the plan has no file. A supplied path MUST
+	// be absolute. `content` is the plan to display whether or not `path` is set.
+	// Clients can use `path` to open the file.
 	Path *AbsolutePath `json:"path,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -5643,7 +5668,7 @@ func (v CursorAnchorCustom) Tag() string { return v.Type }
 //
 // Configuration for connecting to an MCP (Model Context Protocol) server.
 //
-// MCP servers provide tools and context that the agent can use when
+// MCP servers provide tools and context that the Agent can use when
 // processing prompts.
 //
 // See protocol docs: [MCP Servers]
@@ -5755,7 +5780,9 @@ func unmarshalMCPServerVariant(dec *jsontext.Decoder, out *MCPServerVariant) err
 //
 // HTTP transport configuration for MCP.
 type MCPServerHTTP struct {
-	// Human-readable name identifying this MCP server.
+	// Human-readable name identifying this MCP server. MUST be unique within `mcpServers`.
+	//
+	// Agents reject a request with a duplicate `name` with `-32602`.
 	Name string `json:"name"`
 	// URL to the MCP server.
 	URL string `json:"url"`
@@ -5792,7 +5819,9 @@ func (v *MCPServerHTTP) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type MCPServerACP struct {
-	// Human-readable name identifying this MCP server.
+	// Human-readable name identifying this MCP server. MUST be unique within `mcpServers`.
+	//
+	// Agents reject a request with a duplicate `name` with `-32602`.
 	Name string `json:"name"`
 	// Unique identifier for this MCP server, generated by the component providing it.
 	//
@@ -5824,9 +5853,13 @@ func (v *MCPServerACP) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 //
 // Stdio transport configuration for MCP.
 type MCPServerStdio struct {
-	// Human-readable name identifying this MCP server.
+	// Human-readable name identifying this MCP server. MUST be unique within `mcpServers`.
+	//
+	// Agents reject a request with a duplicate `name` with `-32602`.
 	Name string `json:"name"`
-	// Absolute path to the MCP server executable.
+	// Path to the MCP server executable. Must be an absolute path.
+	//
+	// Agents reject a request with a relative `command` with `-32602`.
 	Command AbsolutePath `json:"command"`
 	// Command-line arguments to pass to the MCP server.
 	Args []string `json:"args,omitzero"`
@@ -6063,7 +6096,7 @@ func (v InitialSessionConfigOptionCustom) Tag() string { return v.Type }
 // or a type switch on [ReplayFrom.Variant] to work with it. The zero value holds no
 // variant: an omitzero field omits it, and encoding it anywhere else fails.
 //
-// Inclusive cursor describing where replayed session history should begin.
+// Inclusive cursor describing where replayed session history begins.
 //
 // Replay includes the position identified by the cursor.
 type ReplayFrom struct{ value ReplayFromVariant }
@@ -6201,7 +6234,10 @@ func (v ReplayFromCustom) Tag() string { return v.Type }
 //
 // Request parameters for setting a session configuration option.
 //
-// Agents MUST support this method for any session where they advertise config options.
+// Agents MUST support this method for any session the Client created or resumed
+// where they advertise config options. For a child session, the child's
+// capabilities decide whether the Client can send it, and none defined today
+// permits it.
 // Agents MUST reject an unknown `configId` or invalid value with `-32602` and leave the
 // configuration unchanged.
 //
@@ -6524,11 +6560,11 @@ func (v *RequestPermissionOutcomeCancelled) UnmarshalJSONFrom(dec *jsontext.Deco
 	return unmarshalOutcomeTagged(dec, "RequestPermissionOutcomeCancelled", "cancelled", (*requestPermissionOutcomeCancelledFields)(v))
 }
 
-// RequestPermissionOutcomeSelected is the user selected one of the provided options.
-//
 // RequestPermissionOutcomeSelected is the RequestPermissionOutcome variant with outcome "selected".
+//
+// Identifies the option the user chose, whether it allows or rejects the operation.
 type RequestPermissionOutcomeSelected struct {
-	// The ID of the option the user selected.
+	// The ID of the option the user selected from this request's `options`.
 	OptionID PermissionOptionID `json:"optionId"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -6567,7 +6603,7 @@ func (RequestPermissionOutcomeCustom) requestPermissionOutcomeVariant() {}
 // Tag returns the "outcome" member.
 func (v RequestPermissionOutcomeCustom) Tag() string { return v.Outcome }
 
-// CreateElicitationResponse is a response from the client to an elicitation request.
+// CreateElicitationResponse is a response from the Client to an elicitation request.
 //
 // CreateElicitationResponse is a tagged union discriminated by the "action" member. Use [NewCreateElicitationResponse]
 // or a type switch on [CreateElicitationResponse.Variant] to work with it. The zero value holds no
@@ -6838,10 +6874,10 @@ func (v *ElicitationContentValue) UnmarshalJSONFrom(dec *jsontext.Decoder) error
 // inner MCP outcome: an opaque result (including JSON null), or an MCP error.
 // Outer ACP errors are reserved for binding and runtime failures.
 //
-// Both branches require their carrier key. An error must be a non-null object.
+// Both branches require their carrier key. An error MUST be a non-null object.
 // Unknown outer fields are ignored. Inner result and error fields are preserved.
-// Carrier `_meta` is optional. Null or invalid values are treated as absent.
-// Senders must include exactly one outcome. Receivers prefer `result` if both are present.
+// Carrier `_meta` is optional. Omitted and `null` are equivalent.
+// Senders MUST include exactly one outcome.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type MessageMCPResponse struct{ raw jsontext.Value }

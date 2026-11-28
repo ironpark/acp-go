@@ -67,6 +67,28 @@ type side struct {
 	// message sends tools/call for name to server under requestID and
 	// returns the raw response.
 	message func(ctx context.Context, server *mcp.Server, requestID, name string) (jsontext.Value, error)
+	// orphanToolCall sends a raw request with a toolCallId and no sessionId.
+	orphanToolCall func(ctx context.Context, server *mcp.Server) error
+	// guard registers server so that its whoami tool needs a session, which
+	// must be "s", and tools named "broken" fail the check itself.
+	guard func(server *mcp.Server)
+}
+
+// admitWhoami is the admission check guard registers.
+func admitWhoami(_ context.Context, r *acpmcp.Request) error {
+	switch r.ToolName {
+	case "broken":
+		return errors.New("lookup failed")
+	case "whoami":
+		id, err := r.RequireSession()
+		if err != nil {
+			return err
+		}
+		if id != "s" {
+			return r.RejectSession("")
+		}
+	}
+	return nil
 }
 
 // exercise runs MCP over ACP: requests, an MCP error, progress, a
@@ -164,6 +186,80 @@ func exercise(t *testing.T, s side) {
 		t.Errorf("duplicate active request id: %v, want invalid params", err)
 	}
 
+	// A request names the session and tool call it was sent for, and the
+	// server's handler reads them; a request without them names none.
+	seen := make(chan acpmcp.Attribution, 1)
+	server.AddTool(&mcp.Tool{Name: "whoami", InputSchema: map[string]any{"type": "object"}},
+		func(ctx context.Context, _ *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			a, ok := acpmcp.AttributionFrom(ctx)
+			if !ok {
+				a = acpmcp.Attribution{SessionID: "none"}
+			}
+			seen <- a
+			return &mcp.CallToolResult{}, nil
+		})
+	whoami := &mcp.CallToolParams{Name: "whoami", Arguments: map[string]any{}}
+	want := acpmcp.Attribution{SessionID: "s", ToolCallID: "call-1"}
+	if _, err := session.CallTool(acpmcp.WithAttribution(ctx, want), whoami); err != nil {
+		t.Fatalf("attributed CallTool: %v", err)
+	}
+	if got := <-seen; got != want {
+		t.Errorf("attribution = %+v, want %+v", got, want)
+	}
+	if _, err := session.CallTool(ctx, whoami); err != nil {
+		t.Fatalf("unattributed CallTool: %v", err)
+	}
+	if got := <-seen; got.SessionID != "none" {
+		t.Errorf("attribution of a request without one = %+v", got)
+	}
+	// A tool call is only named together with its session, on both sides.
+	if _, err := session.CallTool(acpmcp.WithAttribution(ctx, acpmcp.Attribution{ToolCallID: "call-1"}), whoami); err == nil {
+		t.Error("a request naming a tool call without a session was sent")
+	}
+	if err := s.orphanToolCall(ctx, server); !acp.IsCode(err, acp.ErrorCodeInvalidParams) {
+		t.Errorf("mcp/message with toolCallId and no sessionId: %v, want invalid params", err)
+	}
+
+	// An admission check decides before the server sees a request: a tool
+	// that needs a session is refused without one, or with one the check
+	// does not know, while the other requests are served.
+	guarded := newServer(cancelled)
+	guarded.AddTool(&mcp.Tool{Name: "whoami", InputSchema: map[string]any{"type": "object"}},
+		func(ctx context.Context, _ *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			a, _ := acpmcp.AttributionFrom(ctx)
+			seen <- a
+			return &mcp.CallToolResult{}, nil
+		})
+	s.guard(guarded)
+	checked, err := s.connect(ctx, guarded, newClient(progress, changed))
+	if err != nil {
+		t.Fatalf("Connect to a guarded server: %v", err)
+	}
+	defer checked.Close()
+	if _, err := checked.CallTool(acpmcp.WithAttribution(ctx, want), whoami); err != nil {
+		t.Errorf("admitted CallTool: %v", err)
+	} else if got := <-seen; got != want {
+		t.Errorf("attribution of an admitted request = %+v, want %+v", got, want)
+	}
+	for name, callCtx := range map[string]context.Context{
+		"no session":      ctx,
+		"unknown session": acpmcp.WithAttribution(ctx, acpmcp.Attribution{SessionID: "other"}),
+	} {
+		_, err := checked.CallTool(callCtx, whoami)
+		if wire, ok := errors.AsType[*jsonrpc.Error](err); !ok || wire.Code != int64(acp.ErrorCodeInvalidParams) {
+			t.Errorf("%s: %v, want the outer invalid params error", name, err)
+		}
+		select {
+		case got := <-seen:
+			t.Errorf("%s: the tool ran for %+v", name, got)
+		default:
+		}
+	}
+	_, err = checked.CallTool(ctx, &mcp.CallToolParams{Name: "broken", Arguments: map[string]any{}})
+	if wire, ok := errors.AsType[*jsonrpc.Error](err); !ok || wire.Code != int64(acpmcp.ErrorCodeBackendFailed) {
+		t.Errorf("failed admission check: %v, want backend failed", err)
+	}
+
 	// A server nobody registered is unavailable.
 	if err := s.connectUnknown(ctx, newClient(progress, changed)); err == nil {
 		t.Error("connecting to an unknown server succeeded")
@@ -210,8 +306,9 @@ func TestMCPOverACPv1(t *testing.T) {
 		t.Error("an agent embedding DialerV1 does not advertise mcpCapabilities.acp")
 	}
 	ids := map[*mcp.Server]acp1.MCPServerACPID{}
+	guarded := map[*mcp.Server]bool{}
 	entry := func(server *mcp.Server) acp1.MCPServerACP {
-		e, ok := client.Add("tools", server).As[acp1.MCPServerACP]() // listed in session/new
+		e, ok := client.Add("tools", server, admitFor(guarded[server])...).As[acp1.MCPServerACP]() // listed in session/new
 		if !ok {
 			t.Fatal("Add did not return an acp-transport server")
 		}
@@ -219,6 +316,7 @@ func TestMCPOverACPv1(t *testing.T) {
 		return e
 	}
 	exercise(t, side{
+		guard: func(server *mcp.Server) { guarded[server] = true },
 		connect: func(ctx context.Context, server *mcp.Server, mcpClient *mcp.Client) (*mcp.ClientSession, error) {
 			return agent.Connect(ctx, entry(server), mcpClient, nil)
 		},
@@ -235,6 +333,13 @@ func TestMCPOverACPv1(t *testing.T) {
 				return nil, err
 			}
 			return response.RawJSON(), nil
+		},
+		orphanToolCall: func(ctx context.Context, server *mcp.Server) error {
+			_, err := agentConn.MessageMCP(ctx, &acp1.MessageMCPRequest{
+				ServerID: ids[server], RequestID: "orphan", Method: "tools/call",
+				Params: toolCall("whoami"), ToolCallID: new(acp1.ToolCallID("call-1")),
+			})
+			return err
 		},
 	})
 }
@@ -286,12 +391,14 @@ func TestMCPOverACPv2(t *testing.T) {
 		t.Error("an agent embedding DialerV2 does not advertise session.mcp.acp")
 	}
 	ids := map[*mcp.Server]acp2.MCPServerACPID{}
+	guarded := map[*mcp.Server]bool{}
 	entry := func(server *mcp.Server) acp2.MCPServerACP {
-		e, _ := client.Add("tools", server).As[acp2.MCPServerACP]()
+		e, _ := client.Add("tools", server, admitFor(guarded[server])...).As[acp2.MCPServerACP]()
 		ids[server] = e.ServerID
 		return e
 	}
 	exercise(t, side{
+		guard: func(server *mcp.Server) { guarded[server] = true },
 		connect: func(ctx context.Context, server *mcp.Server, mcpClient *mcp.Client) (*mcp.ClientSession, error) {
 			return agent.Connect(ctx, entry(server), mcpClient, nil)
 		},
@@ -309,7 +416,22 @@ func TestMCPOverACPv2(t *testing.T) {
 			}
 			return response.RawJSON(), nil
 		},
+		orphanToolCall: func(ctx context.Context, server *mcp.Server) error {
+			_, err := agentConn.MessageMCP(ctx, &acp2.MessageMCPRequest{
+				ServerID: ids[server], RequestID: "orphan", Method: "tools/call",
+				Params: toolCall("whoami"), ToolCallID: new(acp2.ToolCallID("call-1")),
+			})
+			return err
+		},
 	})
+}
+
+// admitFor is the options of a server registered with or without the check.
+func admitFor(guarded bool) []acpmcp.ServerOption {
+	if !guarded {
+		return nil
+	}
+	return []acpmcp.ServerOption{acpmcp.WithAdmit(admitWhoami)}
 }
 
 // toolCall is the params of a 2026-07-28 tools/call for name.

@@ -32,14 +32,16 @@ func NewHostV2(conn *acp2.ClientSideConnection) *HostV2 {
 
 // Add registers server under name and returns its entry for the MCPServers
 // of session/new or session/resume. The agent reaches it only if it advertises
-// capabilities.session.mcp.acp.
-func (h *HostV2) Add(name string, server *mcp.Server) acp2.MCPServer {
-	return acp2.NewMCPServer(acp2.MCPServerACP{Name: name, ServerID: acp2.MCPServerACPID(h.h.add(server))})
+// capabilities.session.mcp.acp. [WithAdmit] decides which of its requests
+// the server serves.
+func (h *HostV2) Add(name string, server *mcp.Server, opts ...ServerOption) acp2.MCPServer {
+	return acp2.NewMCPServer(acp2.MCPServerACP{Name: name, ServerID: acp2.MCPServerACPID(h.h.add(server, opts))})
 }
 
 func (h *HostV2) MessageMCP(ctx context.Context, params *acp2.MessageMCPRequest) (*acp2.MessageMCPResponse, error) {
 	out, err := h.h.message(ctx, message{
 		serverID: string(params.ServerID), requestID: string(params.RequestID), method: params.Method, params: params.Params,
+		attribution: Attribution{SessionID: string(params.GetSessionID()), ToolCallID: string(params.GetToolCallID())},
 	})
 	if err != nil {
 		return nil, err
@@ -71,9 +73,16 @@ type DialerV2 struct{ d *dialer }
 // NewDialerV2 returns a dialer that reaches the client on conn.
 func NewDialerV2(conn *acp2.AgentSideConnection) *DialerV2 {
 	return &DialerV2{d: newDialer(func(ctx context.Context, m message) (outcome, error) {
-		response, err := conn.MessageMCP(ctx, &acp2.MessageMCPRequest{
+		request := &acp2.MessageMCPRequest{
 			ServerID: acp2.MCPServerACPID(m.serverID), RequestID: acp2.MCPRequestID(m.requestID), Method: m.method, Params: m.params,
-		})
+		}
+		if a := m.attribution; a.SessionID != "" {
+			request.SessionID = new(acp2.SessionID(a.SessionID))
+			if a.ToolCallID != "" {
+				request.ToolCallID = new(acp2.ToolCallID(a.ToolCallID))
+			}
+		}
+		response, err := conn.MessageMCP(ctx, request)
 		if err != nil {
 			return outcome{}, err
 		}

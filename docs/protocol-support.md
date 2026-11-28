@@ -2,16 +2,16 @@
 
 [README](../README.md) | [SDK guide](guide.md) | [한국어](protocol-support.ko.md)
 
-This reference covers ACP v1 and draft v2, based on the
+This reference covers ACP v1 and preview v2, based on the
 [pinned upstream revision](../schema/typescript/REVISION).
 Interfaces belong to the corresponding `acp1` or `acp2` package.
 `required` identifies methods on the base interface; `unstable` marks features that may change.
 
-[Version comparison](#version-comparison) · [v1 agent](#agent-methods-client--agent) · [v1 client](#client-methods-agent--client) · [v2](#acp-v2-acp2-draft)
+[Version comparison](#version-comparison) · [v1 agent](#agent-methods-client--agent) · [v1 client](#client-methods-agent--client) · [v2](#acp-v2-acp2-preview)
 
 ## Version Comparison
 
-| Behavior | ACP v1 | ACP v2 (draft) |
+| Behavior | ACP v1 | ACP v2 (preview) |
 | --- | --- | --- |
 | Package | `acp1` | `acp2` |
 | File and shell access | `fs/*`, `terminal/*` | Through MCP |
@@ -58,7 +58,7 @@ The next two tables describe **ACP v1**.
 
 `$/cancel_request` is handled by the connection itself.
 
-## ACP v2 (`acp2`, draft)
+## ACP v2 (`acp2`, preview)
 
 ### Agent methods (client → agent)
 

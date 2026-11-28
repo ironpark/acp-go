@@ -249,7 +249,7 @@ type ElicitationSchema struct {
 	//
 	// Optional. Omitted and `null` are equivalent and mean no title is provided.
 	Title *string `json:"title,omitzero"`
-	// Property definitions (must be primitive types).
+	// Property definitions (MUST be primitive types).
 	Properties map[string]ElicitationPropertySchema `json:"properties,omitzero"`
 	// List of required property names.
 	//
@@ -287,7 +287,17 @@ type TitledMultiSelectItems struct {
 
 // Request parameters for `mcp/message`.
 //
+// `sessionId` and `toolCallId` name the session and tool call the request was
+// sent for. Both are optional. The provider can use `sessionId` to choose
+// which session the request runs for, and `toolCallId` to show the request
+// with the tool call that the Agent reports. Neither field grants
+// permission to run the request.
+//
+// See RFD: [MCP-over-ACP]
+//
 // Experimental: not part of the spec yet; it may change or be removed.
+//
+// [MCP-over-ACP]: https://agentclientprotocol.com/rfds/mcp-over-acp#session-and-tool-call-attribution
 type MessageMCPRequest struct {
 	// The declared ACP MCP server receiving this request.
 	ServerID MCPServerACPID `json:"serverId"`
@@ -299,7 +309,24 @@ type MessageMCPRequest struct {
 	//
 	// If omitted or set to `null`, the inner MCP message has no params.
 	Params map[string]jsontext.Value `json:"params,omitzero"`
-	Meta   Meta                      `json:"_meta,omitzero"`
+	// The session whose work caused this request. It is the `sessionId` the
+	// Agent uses on `session/update` for that work. For a child session's work,
+	// that is the child's ID.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent supplied
+	// no session. The Agent SHOULD include it when it knows the session, and
+	// MUST NOT send another session's ID when it does not. A provider that
+	// needs the session to run the request MAY reject a request without it.
+	SessionID *SessionID `json:"sessionId,omitzero"`
+	// The tool call in that session that this request is part of. It is the
+	// `toolCallId` the Agent uses to report the call in `session/update`. The
+	// Agent SHOULD report the tool call before it sends the request.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent supplied
+	// no tool call. The Agent MUST NOT send it without `sessionId`. More than
+	// one request can name the same tool call.
+	ToolCallID *ToolCallID `json:"toolCallId,omitzero"`
+	Meta       Meta        `json:"_meta,omitzero"`
 }
 
 // Allows for sending an arbitrary request that is not part of the ACP spec.
@@ -322,7 +349,7 @@ type InitializeResponse struct {
 	// The protocol version the client specified if supported by the agent,
 	// or the latest protocol version supported by the agent.
 	//
-	// The client should disconnect, if it doesn't support this version.
+	// The client SHOULD disconnect, if it doesn't support this version.
 	ProtocolVersion ProtocolVersion `json:"protocolVersion"`
 	// Capabilities supported by the agent.
 	AgentCapabilities *AgentCapabilities `json:"agentCapabilities,omitzero"`
@@ -679,7 +706,7 @@ type Implementation struct {
 	// Intended for UI and end-user contexts and optimized to be human-readable
 	// and easily understood.
 	//
-	// If not provided, the name should be used for display.
+	// If not provided, the name SHOULD be used for display.
 	Title *string `json:"title,omitzero"`
 	// Version of the implementation. Can be displayed to the user or used
 	// for debugging or metrics purposes. (e.g. "1.0.0").
@@ -710,7 +737,7 @@ type ProviderInfo struct {
 	// Supported protocol types for this provider.
 	Supported []LLMProtocol `json:"supported"`
 	// Whether this provider is mandatory and cannot be disabled via `providers/disable`.
-	// If true, clients must not call `providers/disable` for this provider ID.
+	// If true, clients MUST NOT call `providers/disable` for this provider ID.
 	Required bool `json:"required"`
 	// Current effective non-secret routing config.
 	// Null or omitted means provider is disabled.
@@ -910,7 +937,7 @@ type SessionInfo struct {
 	SessionID SessionID `json:"sessionId"`
 	// The working directory for this session. Must be an absolute path.
 	Cwd string `json:"cwd"`
-	// Additional workspace roots reported for this session. Each path must be absolute.
+	// Additional workspace roots reported for this session. Each path MUST be absolute.
 	//
 	// When present, this is the complete ordered additional-root list reported
 	// by the Agent. Omitted and empty values are equivalent: the response
@@ -1182,9 +1209,6 @@ type PromptSuggestion struct {
 
 // CursorCapabilities is the methods that currently accept a session cursor.
 //
-// A malformed value falls back to no capabilities, so the Client never passes a
-// cursor to a method the Agent did not advertise.
-//
 // See the [Session Cursors RFD].
 //
 // Experimental: not part of the spec yet; it may change or be removed.
@@ -1226,8 +1250,6 @@ type CursorMessageAnchor struct {
 //
 // A mutation requires an explicit per-child capability. Support for the method
 // on ordinary sessions does not grant support on a child.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type SubagentSessionCapabilities struct {
 	// Permits the client to cancel this child's current work without ending
 	// the session. Omitted or `null` means unsupported. An object (including
@@ -1239,15 +1261,11 @@ type SubagentSessionCapabilities struct {
 // Capability to cancel work in a subagent session without ending that session.
 //
 // Supplying `{}` advertises support. An omitted or `null` `cancel` does not.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type SessionCancelCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
 // Details of a failure that ended a child's foreground work.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type ErrorStopReason struct {
 	// The failure, as a JSON-RPC error object.
 	//
@@ -1340,14 +1358,12 @@ type ClientCapabilities struct {
 	// Supplying `{}` means the client understands child associations, work-state
 	// snapshots, session-directed messages, and restricted-session semantics.
 	//
-	// Experimental: not part of the spec yet; it may change or be removed.
+	// See protocol docs: [Subagents](https://agentclientprotocol.com/protocol/v1/draft/subagents)
 	Subagents *SubagentCapabilities `json:"subagents,omitzero"`
-	// Whether the client supports `plan_update` and `plan_removed` session updates.
+	// Whether the Client supports `plan_update` and `plan_removed` session updates.
 	//
-	// Optional. Omitted or `null` both mean the client does not advertise support.
-	// Supplying `{}` means the client can receive both update types.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
+	// Optional. Omitted or `null` both mean the Client does not advertise support.
+	// Supplying `{}` means the Client can receive both update types.
 	Plan *PlanCapabilities `json:"plan,omitzero"`
 	// Authentication capabilities supported by the client.
 	// Determines which authentication method types the agent may include
@@ -1504,15 +1520,11 @@ type SessionCursorsCapabilities = map[string]jsontext.Value
 // session-directed messages, and restricted-session semantics. The client
 // must advertise this capability before the agent sends subagent updates or
 // session-directed messages.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type SubagentCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
 // Capabilities for receiving `plan_update` and `plan_removed` session updates.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type PlanCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
@@ -1525,9 +1537,9 @@ type PlanCapabilities struct {
 type AuthCapabilities struct {
 	// Whether the client supports `terminal` authentication methods.
 	//
-	// The client should set this to `true` only when it can reproduce the
+	// The client SHOULD set this to `true` only when it can reproduce the
 	// configured agent invocation in an interactive terminal. When `true`, the
-	// agent may include `terminal` entries in its authentication methods.
+	// agent MAY include `terminal` entries in its authentication methods.
 	Terminal *bool `json:"terminal,omitzero"`
 	Meta     Meta  `json:"_meta,omitzero"`
 }
@@ -1635,7 +1647,7 @@ type AuthStatusRequest struct {
 type NewSessionRequest struct {
 	// The working directory for this session. Must be an absolute path.
 	Cwd string `json:"cwd"`
-	// Additional workspace roots for this session. Each path must be absolute.
+	// Additional workspace roots for this session. Each path MUST be absolute.
 	//
 	// These expand the session's filesystem scope without changing `cwd`, which
 	// remains the base for relative paths. When omitted or empty, no
@@ -1727,18 +1739,18 @@ type LoadSessionRequest struct {
 	MCPServers []MCPServer `json:"mcpServers"`
 	// The working directory for this session. Must be an absolute path.
 	Cwd string `json:"cwd"`
-	// Additional workspace roots to activate for this session. Each path must be absolute.
+	// Additional workspace roots to activate for this session. Each path MUST be absolute.
 	//
 	// When omitted or empty, no additional roots are activated. When non-empty,
 	// this is the complete resulting additional-root list for the loaded
-	// session. It may differ from any previously used or reported list as long as
+	// session. It MAY differ from any previously used or reported list as long as
 	// the request `cwd` matches the session's `cwd`.
 	AdditionalDirectories []string `json:"additionalDirectories,omitzero"`
 	// The ID of the session to load.
 	SessionID SessionID `json:"sessionId"`
 	// System-level instructions for the loaded session.
 	//
-	// Optional. Omitted and `null` are equivalent. The Agent may then keep a
+	// Optional. Omitted and `null` are equivalent. The Agent MAY then keep a
 	// system prompt it stored with the session or use its default instructions.
 	// Clients MUST only send this when the Agent advertises
 	// `sessionCapabilities.systemPrompt`, and SHOULD send the same value they used
@@ -1813,7 +1825,7 @@ type ForkSessionRequest struct {
 	CursorID *CursorID `json:"cursorId,omitzero"`
 	// The working directory for this session. Must be an absolute path.
 	Cwd string `json:"cwd"`
-	// Additional workspace roots to activate for this session. Each path must be absolute.
+	// Additional workspace roots to activate for this session. Each path MUST be absolute.
 	//
 	// When omitted or empty, no additional roots are activated. When non-empty,
 	// this is the complete resulting additional-root list for the forked
@@ -1823,7 +1835,7 @@ type ForkSessionRequest struct {
 	MCPServers []MCPServer `json:"mcpServers,omitzero"`
 	// System-level instructions for the forked session.
 	//
-	// Optional. Omitted and `null` are equivalent. The Agent may then keep a
+	// Optional. Omitted and `null` are equivalent. The Agent MAY then keep a
 	// system prompt it stored with the source session or use its default
 	// instructions. Clients MUST only send this when the Agent advertises
 	// `sessionCapabilities.systemPrompt`, and SHOULD send the same value they used
@@ -1911,7 +1923,7 @@ type SessionStatusRequest struct {
 type SessionOptionsRequest struct {
 	// The working directory to resolve options for. Must be an absolute path.
 	Cwd string `json:"cwd"`
-	// Additional workspace roots to resolve options for. Each path must be absolute.
+	// Additional workspace roots to resolve options for. Each path MUST be absolute.
 	//
 	// Optional. Omitted and `null` are equivalent to an empty list.
 	AdditionalDirectories []string `json:"additionalDirectories,omitzero"`
@@ -1962,18 +1974,18 @@ type ResumeSessionRequest struct {
 	SessionID SessionID `json:"sessionId"`
 	// The working directory for this session. Must be an absolute path.
 	Cwd string `json:"cwd"`
-	// Additional workspace roots to activate for this session. Each path must be absolute.
+	// Additional workspace roots to activate for this session. Each path MUST be absolute.
 	//
 	// When omitted or empty, no additional roots are activated. When non-empty,
 	// this is the complete resulting additional-root list for the resumed
-	// session. It may differ from any previously used or reported list as long as
+	// session. It MAY differ from any previously used or reported list as long as
 	// the request `cwd` matches the session's `cwd`.
 	AdditionalDirectories []string `json:"additionalDirectories,omitzero"`
 	// List of MCP servers to connect to for this session.
 	MCPServers []MCPServer `json:"mcpServers,omitzero"`
 	// System-level instructions for the resumed session.
 	//
-	// Optional. Omitted and `null` are equivalent. The Agent may then keep a
+	// Optional. Omitted and `null` are equivalent. The Agent MAY then keep a
 	// system prompt it stored with the session or use its default instructions.
 	// Clients MUST only send this when the Agent advertises
 	// `sessionCapabilities.systemPrompt`, and SHOULD send the same value they used
@@ -2165,9 +2177,9 @@ type MessageMCPNotification struct {
 
 // CancelRequestNotification is a notification to cancel an ongoing request.
 //
-// See protocol docs: [Cancellation]
+// See protocol docs: [Request Cancellation]
 //
-// [Cancellation]: https://agentclientprotocol.com/protocol/v1/draft/cancellation
+// [Request Cancellation]: https://agentclientprotocol.com/protocol/v1/draft/cancellation
 type CancelRequestNotification struct {
 	// The ID of the request to cancel.
 	RequestID RequestID `json:"requestId"`

@@ -29,8 +29,6 @@ func WithSubagentCancel() SubagentOption {
 // updates — messages, tool calls, permission requests — under the child's
 // session id; its state methods report the child's work on the parent, the
 // only place v1 has for it.
-//
-// Subagents are an unstable draft of the protocol and may change.
 type SubagentStream struct {
 	*SessionStream
 	parent *SessionStream

@@ -58,6 +58,9 @@ type outcome struct {
 type message struct {
 	serverID, requestID, method string
 	params                      map[string]jsontext.Value
+	// attribution is the session and tool call a request was sent for;
+	// notifications carry none.
+	attribution Attribution
 }
 
 // toParams and fromParams convert between MCP's raw params and the object

@@ -983,5 +983,263 @@
     "output": {
       "minLength": 1
     }
+  },
+  {
+    "schema": "zMessageMcpRequest",
+    "input": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "sessionId": "s",
+      "toolCallId": "c"
+    },
+    "success": true,
+    "output": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "sessionId": "s",
+      "toolCallId": "c"
+    }
+  },
+  {
+    "schema": "zMessageMcpRequest",
+    "input": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "toolCallId": "c"
+    },
+    "success": false
+  },
+  {
+    "schema": "zMessageMcpRequest",
+    "input": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call",
+      "toolCallId": 42
+    },
+    "success": true,
+    "output": {
+      "serverId": "srv",
+      "requestId": "r1",
+      "method": "tools/call"
+    }
+  },
+  {
+    "schema": "zElicitationSessionScope",
+    "input": {
+      "sessionId": "s",
+      "toolCallId": "c"
+    },
+    "success": true,
+    "output": {
+      "sessionId": "s",
+      "toolCallId": "c"
+    }
+  },
+  {
+    "schema": "zElicitationSessionScope",
+    "input": {
+      "sessionId": "s",
+      "requestId": "r"
+    },
+    "success": false
+  },
+  {
+    "schema": "zElicitationSessionScope",
+    "input": {
+      "sessionId": "s",
+      "requestId": null
+    },
+    "success": false
+  },
+  {
+    "schema": "zElicitationRequestScope",
+    "input": {
+      "requestId": "r"
+    },
+    "success": true,
+    "output": {
+      "requestId": "r"
+    }
+  },
+  {
+    "schema": "zElicitationRequestScope",
+    "input": {
+      "requestId": "r",
+      "toolCallId": "c"
+    },
+    "success": false
+  },
+  {
+    "schema": "zElicitationRequestScope",
+    "input": {
+      "requestId": "r",
+      "sessionId": null
+    },
+    "success": false
+  },
+  {
+    "schema": "zElicitationRequestScope",
+    "input": "text",
+    "success": false
+  },
+  {
+    "schema": "zTitledMultiSelectItems",
+    "input": {
+      "anyOf": [
+        {
+          "const": "a",
+          "title": "A"
+        }
+      ]
+    },
+    "success": true,
+    "output": {
+      "anyOf": [
+        {
+          "const": "a",
+          "title": "A"
+        }
+      ]
+    }
+  },
+  {
+    "schema": "zTitledMultiSelectItems",
+    "input": {
+      "type": "string",
+      "anyOf": [
+        {
+          "const": "a",
+          "title": "A"
+        }
+      ]
+    },
+    "success": false
+  },
+  {
+    "schema": "zTitledMultiSelectItems",
+    "input": {
+      "anyOf": []
+    },
+    "success": false
+  },
+  {
+    "schema": "zMultiSelectItems",
+    "input": {
+      "type": "string",
+      "anyOf": [
+        {
+          "const": "a",
+          "title": "A"
+        }
+      ]
+    },
+    "success": false
+  },
+  {
+    "schema": "zMultiSelectItems",
+    "input": {
+      "type": null,
+      "anyOf": [
+        {
+          "const": "a",
+          "title": "A"
+        }
+      ]
+    },
+    "success": false
+  },
+  {
+    "schema": "zCompactionUpdate",
+    "input": {
+      "compactionId": "c"
+    },
+    "success": true,
+    "output": {
+      "compactionId": "c"
+    }
+  },
+  {
+    "schema": "zCompactionUpdate",
+    "input": {
+      "compactionId": "c",
+      "status": null
+    },
+    "success": true,
+    "output": {
+      "compactionId": "c",
+      "status": null
+    }
+  },
+  {
+    "schema": "zCompactionUpdate",
+    "input": {
+      "compactionId": "c",
+      "status": "completed"
+    },
+    "success": true,
+    "output": {
+      "compactionId": "c",
+      "status": "completed"
+    }
+  },
+  {
+    "schema": "zCompactionUpdate",
+    "input": {
+      "compactionId": "c",
+      "status": 5
+    },
+    "success": true,
+    "output": {
+      "compactionId": "c"
+    }
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "used": 1,
+      "size": 2,
+      "_meta": null
+    },
+    "success": true,
+    "output": {
+      "used": 1,
+      "size": 2,
+      "_meta": null
+    }
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "used": 1,
+      "size": 2,
+      "_meta": {
+        "a": null
+      }
+    },
+    "success": true,
+    "output": {
+      "used": 1,
+      "size": 2,
+      "_meta": {
+        "a": null
+      }
+    }
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "used": 1,
+      "size": 2,
+      "_meta": 3
+    },
+    "success": true,
+    "output": {
+      "used": 1,
+      "size": 2
+    }
   }
 ]

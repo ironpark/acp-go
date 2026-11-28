@@ -1,4 +1,4 @@
-// Package router serves ACP v1 and the draft v2 on one endpoint.
+// Package router serves ACP v1 and the preview v2 on one endpoint.
 //
 // A [ProtocolRouter] reads the first message of a connection, which must be an
 // `initialize` request, and hands the connection to the highest configured
@@ -52,7 +52,7 @@ func (r *ProtocolRouter) WithV1(newAgent func(*acp1.AgentSideConnection) acp1.Ag
 	return r
 }
 
-// WithV2 configures the draft ACP v2 agent implementation.
+// WithV2 configures the ACP v2 (preview) agent implementation.
 func (r *ProtocolRouter) WithV2(newAgent func(*acp2.AgentSideConnection) acp2.Agent) *ProtocolRouter {
 	r.v2 = newAgent
 	return r

@@ -45,7 +45,7 @@ The snapshot takes the SDK's unstable views, which carry every method and type; 
 are subsets of them. The façade tables mark the unstable groups as experimental.
 
 Both Go packages are named `schema`; use aliases such as `acp1` and `acp2` when importing both.
-`acp1` implements ACP v1 on top of `schema/v1`, `acp2` implements the draft v2 on top of
+`acp1` implements ACP v1 on top of `schema/v1`, `acp2` implements the preview v2 on top of
 `schema/v2`, the root `acp` package holds the runtime they share, and `router` serves both on one
 endpoint. The previous JSON Schema generator,
 inputs and configuration have been removed.
@@ -78,8 +78,11 @@ lifecycle methods and the extension hooks.
   `preserveCustomPayload`, `defaultOnErrorOptionalStringTag`, `defaultOnNull` (an explicit null
   becomes the field's empty value, a missing key still meets the rule), `wideInt` (a whole number
   without `z.int()`'s safe-integer bound, for 64-bit wire integers) and `exactlyOneByRequiredKeys`
-  (JSON Schema `oneOf` over object variants picked by which required keys are present) retain
-  their ordering and distinct semantics. Unsupported builder
+  (JSON Schema `oneOf` over object variants picked by which required keys are present),
+  `forbidKeys` (the object carries none of the listed keys, a null value counting as present),
+  `untaggedFallback` (an untagged union member that rejects the tags `reserved` for its siblings,
+  or takes only an omitted tag or one of those `allowed`) and `requireCompanionKey` (a string key
+  needs its string companion) retain their ordering and distinct semantics. Unsupported builder
   expressions fail with a source location; no JavaScript code is evaluated.
 - `guards.gen.ts`: retained with the upstream snapshot for reference; not executed or translated.
 
@@ -139,9 +142,10 @@ Members of the form `Inner & { tag: "x" }` where `Inner` is, or expands to, a un
 into the inner object on encode and removed on decode.
 
 One member may leave the tag out entirely, as v1 `McpServer`'s stdio transport does. It is the
-default variant: a payload without the tag decodes into it, it encodes without one, and, as in the
-SDK, a payload with a tag this SDK does not know falls back to it too (such unions need no
-`Unknown` variant). When that member is a schema type nothing else refers to (`MCPServerStdio`),
+default variant: a payload without the tag decodes into it, it encodes without one, and plain
+decoding lets a payload with a tag this SDK does not know fall back to it too (such unions need no
+`Unknown` variant). With `Validated`, as in the SDK, only an omitted tag or the member's own
+(`"stdio"`) selects it. When that member is a schema type nothing else refers to (`MCPServerStdio`),
 the type itself is the variant.
 
 A member `Base & { tag: "x" }` whose `Base` nothing else refers to takes `Base` over: `Base` is not

@@ -7,14 +7,14 @@ English | [한국어](./docs/README.ko.md)
 Build coding agents and editor clients that communicate through the Agent Client Protocol (ACP).
 This Go SDK provides typed APIs, streaming session updates, cancellation, and stdio, HTTP, and WebSocket connections.
 
-This is an **unofficial** implementation. ACP v1 is stable; ACP v2 and the HTTP transport specification are drafts.
+This is an **unofficial** implementation. ACP v1 is stable; ACP v2 is in preview, and the HTTP transport specification is a draft.
 The protocol is evolving, so support follows the [pinned upstream revision](schema/typescript/REVISION).
 See the [official ACP documentation](https://agentclientprotocol.com/) for the protocol itself.
 
 | Protocol | Schema version |
 | --- | --- |
-| ACP v1 | [`1.33.0`](https://github.com/agentclientprotocol/agent-client-protocol/blob/main/schema/v1/CHANGELOG.md) |
-| ACP v2 (draft) | [`2.0.0-alpha.17`](https://github.com/agentclientprotocol/agent-client-protocol/blob/main/schema/v2/CHANGELOG.md) |
+| ACP v1 | [`1.35.0`](https://github.com/agentclientprotocol/agent-client-protocol/blob/main/schema/v1/CHANGELOG.md) |
+| ACP v2 (preview) | [`2.0.0-beta.4`](https://github.com/agentclientprotocol/agent-client-protocol/blob/main/schema/v2/CHANGELOG.md) |
 
 [Quick start](#quick-start) · [Packages](#packages) · [Examples](#examples) · [Documentation](#documentation)
 
@@ -83,7 +83,7 @@ Start with `acp1` for ACP v1. Add other packages as your application needs them.
 | Package | When to use it |
 | --- | --- |
 | [`acp1`](acp1/) | Build an agent or client for stable ACP v1. |
-| [`acp2`](acp2/) | Work with draft ACP v2; APIs may change. |
+| [`acp2`](acp2/) | Work with ACP v2 (preview); APIs may change. |
 | [`acp`](./) | Configure shared transports, middleware, errors, stores, and typed extensions. |
 | [`acphttp`](acphttp/) | Connect remote agents over Streamable HTTP or WebSocket (draft). |
 | [`router`](router/) | Serve both protocol versions, or connect with v2 → v1 fallback. |

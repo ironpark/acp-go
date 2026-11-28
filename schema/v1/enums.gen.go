@@ -322,8 +322,6 @@ const (
 )
 
 // PlanID is a unique identifier for a plan within a session.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type PlanID string
 
 // NoticeSeverity also accepts values outside the listed constants; use [NoticeSeverity.Known] to check.

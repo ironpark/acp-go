@@ -28,7 +28,7 @@ Examples use `acp1` unless stated otherwise. Application types and values such a
 | `acp1.SessionStream` | session updates without rebuilding the union by hand |
 | `acp1.TerminalHandle` | terminal id and session id bound together |
 | `acp1.CapabilitiesOf` | capabilities derived from the interfaces an agent implements |
-| `acp2` | the same façades for the draft ACP v2 (`schema/v2`) |
+| `acp2` | the same façades for ACP v2, in preview (`schema/v2`) |
 | `router.ProtocolRouter` | one endpoint serving v1 and v2 agents; **`router.ClientConnector`** — the client side, v2 with v1 fallback |
 | `acpmcp` (separate module, unstable) | MCP-over-ACP on top of the MCP Go SDK: `HostV1`/`HostV2` serve a client's MCP servers, `DialerV1`/`DialerV2` connect an agent to them |
 | `schema/v1`, `schema/v2` | generated wire types, unions and Zod-based validation |
@@ -266,7 +266,7 @@ Tool call ids must be unique within a session; `acp1.GenerateToolCallID` and
 `SessionStream` takes a message id on every message and adds `Running`, `RequiresAction`, `Idle`
 and `Unknown` for the explicit turn state.
 
-An agent that delegates work to child sessions can expose them as subagents (unstable).
+An agent that delegates work to child sessions can expose them as subagents.
 `stream.StartSubagent(ctx, childID, title, opts...)` announces the child on the parent session and
 returns a `SubagentStream`: its embedded `SessionStream` reports the child's own updates, and its
 `Running`, `RequiresAction`, `Idle` and `Unknown` report the child's work — on the parent's
