@@ -8,7 +8,7 @@
 // the upstream schema of that version:
 //
 //   - [github.com/ironpark/acp-go/acp1] — ACP v1, the stable protocol
-//   - [github.com/ironpark/acp-go/acp2] — ACP v2, still a draft
+//   - [github.com/ironpark/acp-go/acp2] — ACP v2, in preview
 //
 // [github.com/ironpark/acp-go/router] serves both versions on one endpoint.
 // The wire types are in [github.com/ironpark/acp-go/schema/v1] and

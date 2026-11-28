@@ -1,6 +1,6 @@
-// Package acp2 implements the draft Agent Client Protocol v2 for Go.
+// Package acp2 implements the Agent Client Protocol v2, a preview, for Go.
 //
-// ACP v2 is still a draft: its wire protocol and this API may change
+// ACP v2 is in preview: its wire protocol and this API may change
 // incompatibly in any release. The stable protocol is [github.com/ironpark/acp-go/acp1];
 // import this package to opt in, exactly as the upstream TypeScript SDK
 // exposes v2 under an experimental entry point.

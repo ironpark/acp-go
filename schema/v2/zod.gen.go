@@ -404,13 +404,6 @@ var (
 		{Name: "sessionId", Schema: zodRefSessionId},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}}
-	zodObject_23bf1c2c = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
-		{Name: "serverId", Schema: zodRefMcpServerAcpId},
-		{Name: "requestId", Schema: zodRefMcpRequestId},
-		{Name: "method", Schema: &zod.Rule{Kind: zod.KindString}},
-		{Name: "params", Schema: zodNullishRecordUnknown_94861910},
-		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
-	}}
 	zodObject_26c33fd4 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "type", Schema: zodLiteral_21650fd5}}}
 	zodObject_297b6d8c = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "state", Schema: zodRefAuthState},
@@ -933,7 +926,7 @@ var zodSchemas = zod.Link(zod.Registry{
 	}},
 	"zCompactionUpdate": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "compactionId", Schema: zodRefCompactionId},
-		{Name: "status", Schema: &zod.Rule{Kind: zod.KindRef, Ref: "zCompactionStatus"}},
+		{Name: "status", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zCompactionStatus"}}}},
 		{Name: "summary", Schema: zodCatchNullishSkipArray_f37dd930},
 		{Name: "error", Schema: zodCatchNullishString_3d5fc11d},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
@@ -1138,7 +1131,7 @@ var zodSchemas = zod.Link(zod.Registry{
 		zodIntersection_c60ff57d,
 		&zod.Rule{Kind: zod.KindExcludeTags, Inner: zodObject_a216e4c1, Tag: "type", Tags: []string{"array", "boolean", "integer", "number", "string"}},
 	}}, Tag: "type", Tags: []string{"array", "boolean", "integer", "number", "string"}},
-	"zElicitationRequestScope": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "requestId", Schema: zodRefRequestId}}},
+	"zElicitationRequestScope": &zod.Rule{Kind: zod.KindForbidKeys, Inner: &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "requestId", Schema: zodRefRequestId}}}, Tags: []string{"sessionId", "toolCallId"}},
 	"zElicitationSchema": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "type", Schema: &zod.Rule{Kind: zod.KindRef, Ref: "zElicitationSchemaType"}},
 		{Name: "title", Schema: zodCatchNullishString_3d5fc11d},
@@ -1148,10 +1141,10 @@ var zodSchemas = zod.Link(zod.Registry{
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
 	"zElicitationSchemaType": &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"object"`)},
-	"zElicitationSessionScope": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+	"zElicitationSessionScope": &zod.Rule{Kind: zod.KindForbidKeys, Inner: &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "sessionId", Schema: zodRefSessionId},
 		{Name: "toolCallId", Schema: zodCatchNullishRef_1fdd8a5d},
-	}},
+	}}, Tags: []string{"requestId"}},
 	"zElicitationUrlCapabilities": zodObject_d1186e2e,
 	"zElicitationUrlMode": &zod.Rule{Kind: zod.KindIntersection, Members: []*zod.Rule{
 		zodExactlyOne_d9c777ed,
@@ -1361,11 +1354,25 @@ var zodSchemas = zod.Link(zod.Registry{
 		{Name: "env", Schema: zodOptionalNullDefaultArray_a3164124},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
-	"zMcpStdioCapabilities":   zodObject_d1186e2e,
-	"zMediaType":              &zod.Rule{Kind: zod.KindString},
-	"zMessageId":              &zod.Rule{Kind: zod.KindString},
-	"zMessageMcpNotification": zodObject_23bf1c2c,
-	"zMessageMcpRequest":      zodObject_23bf1c2c,
+	"zMcpStdioCapabilities": zodObject_d1186e2e,
+	"zMediaType":            &zod.Rule{Kind: zod.KindString},
+	"zMessageId":            &zod.Rule{Kind: zod.KindString},
+	"zMessageMcpNotification": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "serverId", Schema: zodRefMcpServerAcpId},
+		{Name: "requestId", Schema: zodRefMcpRequestId},
+		{Name: "method", Schema: &zod.Rule{Kind: zod.KindString}},
+		{Name: "params", Schema: zodNullishRecordUnknown_94861910},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
+	}},
+	"zMessageMcpRequest": &zod.Rule{Kind: zod.KindCompanionKey, Inner: &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "serverId", Schema: zodRefMcpServerAcpId},
+		{Name: "requestId", Schema: zodRefMcpRequestId},
+		{Name: "method", Schema: &zod.Rule{Kind: zod.KindString}},
+		{Name: "params", Schema: zodNullishRecordUnknown_94861910},
+		{Name: "sessionId", Schema: zodNullishRef_f87da672},
+		{Name: "toolCallId", Schema: zodCatchNullishRef_1fdd8a5d},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
+	}}, Tag: "toolCallId", Tags: []string{"sessionId"}},
 	"zMessageMcpResponse": &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
 		&zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 			{Name: "result", Schema: &zod.Rule{Kind: zod.KindUnknown}},
@@ -1886,7 +1893,7 @@ var zodSchemas = zod.Link(zod.Registry{
 	}},
 	"zSystemPrompt": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "mode", Schema: &zod.Rule{Kind: zod.KindRef, Ref: "zSystemPromptMode"}},
-		{Name: "content", Schema: zodArrayRef_330b9e09},
+		{Name: "content", Schema: zodMinArrayRef_422bc763},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
 	"zSystemPromptMode": &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
@@ -1946,10 +1953,10 @@ var zodSchemas = zod.Link(zod.Registry{
 		{Name: "mimeType", Schema: zodCatchNullishRef_9e9fd681},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
-	"zTitledMultiSelectItems": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+	"zTitledMultiSelectItems": &zod.Rule{Kind: zod.KindForbidKeys, Inner: &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "anyOf", Schema: zodMinArrayRef_bc7791c3},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
-	}},
+	}}, Tags: []string{"type"}},
 	"zToolCallCancelCapabilities": zodObject_d1186e2e,
 	"zToolCallCapabilities": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "cancel", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zToolCallCancelCapabilities"}}}},

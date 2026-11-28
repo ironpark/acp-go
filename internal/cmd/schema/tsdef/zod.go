@@ -302,6 +302,80 @@ func (r reader) zod(n *ts.Node) (*Zod, error) {
 				return nil, r.fail(args[1], "expected tag name")
 			}
 			z.Kind = "dropMalformedTag"
+		case "forbidKeys":
+			// JSON Schema propertyNames/not: the object carries none of
+			// the keys, whatever their values.
+			if err := arity(2, 2); err != nil {
+				return nil, err
+			}
+			var err error
+			if z.Inner, err = r.zod(args[0]); err != nil {
+				return nil, err
+			}
+			keys, err := r.zodValue(args[1])
+			if err != nil {
+				return nil, err
+			}
+			if keys.Kind() != '[' || json.Unmarshal(keys, &z.Tags) != nil || len(z.Tags) == 0 {
+				return nil, r.fail(args[1], "expected forbidden key names")
+			}
+		case "untaggedFallback":
+			// An untagged union member that a sibling's tag must not select:
+			// reserved lists the tags it rejects, allowed the only ones it takes.
+			if err := arity(3, 3); err != nil {
+				return nil, err
+			}
+			var err error
+			if z.Inner, err = r.zod(args[0]); err != nil {
+				return nil, err
+			}
+			key, err := r.zodValue(args[1])
+			if err != nil {
+				return nil, err
+			}
+			if json.Unmarshal(key, &z.Tag) != nil || key.Kind() != '"' {
+				return nil, r.fail(args[1], "expected tag name")
+			}
+			raw, err := r.zodValue(args[2])
+			if err != nil {
+				return nil, err
+			}
+			var rule map[string][]string
+			if raw.Kind() != '{' || json.Unmarshal(raw, &rule) != nil || len(rule) != 1 {
+				return nil, r.fail(args[2], "expected { reserved: [...] } or { allowed: [...] }")
+			}
+			for name, tags := range rule {
+				switch name {
+				case "reserved":
+					z.Kind = "reservedTags"
+				case "allowed":
+					z.Kind = "allowedTags"
+				default:
+					return nil, r.fail(args[2], "expected { reserved: [...] } or { allowed: [...] }")
+				}
+				z.Tags = tags
+			}
+		case "requireCompanionKey":
+			// JSON Schema if/then: when the key is a string, so is its companion.
+			if err := arity(3, 3); err != nil {
+				return nil, err
+			}
+			var err error
+			if z.Inner, err = r.zod(args[0]); err != nil {
+				return nil, err
+			}
+			var companion string
+			for i, target := range []*string{&z.Tag, &companion} {
+				name, err := r.zodValue(args[i+1])
+				if err != nil {
+					return nil, err
+				}
+				if json.Unmarshal(name, target) != nil || name.Kind() != '"' {
+					return nil, r.fail(args[i+1], "expected key name")
+				}
+			}
+			z.Tags = []string{companion}
+			z.Kind = "companionKey"
 		case "excludeKnownTags", "preserveCustomPayload":
 			if err := arity(3, 3); err != nil {
 				return nil, err

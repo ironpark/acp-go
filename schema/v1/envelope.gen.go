@@ -145,10 +145,10 @@ func (v *AgentResponse) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 // [JSON-RPC Error Object]: https://www.jsonrpc.org/specification#error_object
 type Error struct {
 	// A number indicating the error type that occurred.
-	// This must be an integer as defined in the JSON-RPC specification.
+	// This MUST be an integer as defined in the JSON-RPC specification.
 	Code ErrorCode `json:"code"`
 	// A string providing a short description of the error.
-	// The message should be limited to a concise single sentence.
+	// The message SHOULD be limited to a concise single sentence.
 	Message string `json:"message"`
 	// Optional primitive or structured value that contains additional information about the error.
 	// This may include debugging information or context-specific details.

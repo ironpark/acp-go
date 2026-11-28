@@ -2,10 +2,10 @@
 
 package schema
 
-// SessionID is a unique identifier for a conversation session between a client and agent.
+// SessionID is a unique identifier for a conversation session between a Client and Agent.
 //
 // Each session has its own context, conversation history, and state, so one
-// agent can run several independent sessions.
+// Agent can run several independent sessions.
 //
 // See protocol docs: [Session ID]
 //
@@ -19,7 +19,7 @@ type ToolCallID string
 //
 // Categories of tools that can be invoked.
 //
-// Tool kinds help clients choose appropriate icons and optimize how they
+// Tool kinds help Clients choose appropriate icons and optimize how they
 // display tool execution progress.
 //
 // See protocol docs: [Reporting]
@@ -164,7 +164,7 @@ func (v DiffPatchFormat) Known() bool {
 	return false
 }
 
-// TerminalID is a unique identifier for an agent-owned terminal within a session.
+// TerminalID is a unique identifier for an Agent-owned terminal within a session.
 type TerminalID string
 
 // PermissionOptionID is a unique identifier for a permission option.
@@ -172,7 +172,9 @@ type PermissionOptionID string
 
 // PermissionOptionKind is the type of permission option being presented to the user.
 //
-// Helps clients choose appropriate icons and UI treatment.
+// If the user selects a `reject_once` or `reject_always` option, the Agent MUST NOT
+// perform the requested operation. For `reject_always`, the Agent also remembers
+// the rejection for later operations within its scope.
 //
 // PermissionOptionKind also accepts values outside the listed constants; use [PermissionOptionKind.Known] to check.
 type PermissionOptionKind string
@@ -257,7 +259,7 @@ type ProviderID string
 //
 // Well-known API protocol identifiers for LLM providers.
 //
-// Agents and clients MUST handle unknown protocol identifiers gracefully.
+// Agents and Clients MUST handle unknown protocol identifiers gracefully.
 //
 // Protocol names beginning with `_` are free for custom use, like other ACP extension methods.
 // Protocol names that do not begin with `_` are reserved for the ACP spec.
@@ -282,7 +284,7 @@ func (v LLMProtocol) Known() bool {
 	return false
 }
 
-// AuthState is the agent's overall authentication state.
+// AuthState is the Agent's overall authentication state.
 //
 // AuthState also accepts values outside the listed constants; use [AuthState.Known] to check.
 //
@@ -400,7 +402,7 @@ func (v ErrorCode) Known() bool {
 
 // Identifier for a message, unique among messages of the same type within a session.
 //
-// Each message type, such as user messages, agent messages, and agent thoughts,
+// Each message type, such as user messages, Agent messages, and Agent thoughts,
 // has its own ID space: messages of different types may share an ID and remain
 // distinct messages.
 type MessageID string
@@ -539,7 +541,7 @@ func (v CursorAnchorPosition) Known() bool {
 
 // SystemPromptMode also accepts values outside the listed constants; use [SystemPromptMode.Known] to check.
 //
-// How the Agent combines a client-provided system prompt with its own instructions.
+// How the Agent combines a Client-provided system prompt with its own instructions.
 //
 // Unknown modes are preserved so they can be stored,
 // proxied, or forwarded. An Agent MUST return an error for a mode it does not

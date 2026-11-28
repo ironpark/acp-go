@@ -25,25 +25,35 @@ type host struct {
 	notify func(ctx context.Context, m message) error
 
 	mu      sync.Mutex
-	servers map[string]*mcp.Server
+	servers map[string]*hosted
 	active  map[[2]string]bool // (serverId, requestId) of the operations running
 }
 
+// hosted is a registered MCP server and how its requests are admitted.
+type hosted struct {
+	server *mcp.Server
+	admit  func(ctx context.Context, r *Request) error // nil admits every request
+}
+
 func newHost(notify func(context.Context, message) error) *host {
-	return &host{notify: notify, servers: map[string]*mcp.Server{}, active: map[[2]string]bool{}}
+	return &host{notify: notify, servers: map[string]*hosted{}, active: map[[2]string]bool{}}
 }
 
 // add registers server and returns the id the agent addresses it by.
-func (h *host) add(server *mcp.Server) string {
+func (h *host) add(server *mcp.Server, opts []ServerOption) string {
+	entry := &hosted{server: server}
+	for _, opt := range opts {
+		opt(entry)
+	}
 	id := "mcp-server:" + rand.Text()
 	h.mu.Lock()
-	h.servers[id] = server
+	h.servers[id] = entry
 	h.mu.Unlock()
 	return id
 }
 
 // claim marks the operation m names as running, or reports why it cannot run.
-func (h *host) claim(m message) (*mcp.Server, func(), error) {
+func (h *host) claim(m message) (*hosted, func(), error) {
 	key := [2]string{m.serverID, m.requestID}
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -71,6 +81,9 @@ func (h *host) message(ctx context.Context, m message) (outcome, error) {
 		return outcome{}, err
 	}
 	defer release()
+	if m.attribution.ToolCallID != "" && m.attribution.SessionID == "" {
+		return outcome{}, acp.InvalidParams("mcp/message: toolCallId requires sessionId")
+	}
 	params, err := fromParams(m.params)
 	if err != nil {
 		return outcome{}, acp.InvalidParams(err.Error())
@@ -79,9 +92,15 @@ func (h *host) message(ctx context.Context, m message) (outcome, error) {
 	if err != nil {
 		return outcome{}, acp.InvalidParams(err.Error())
 	}
+	// The request holds its id while the check runs, and gives it up when
+	// the check rejects it.
+	if err := server.admitRequest(ctx, m); err != nil {
+		return outcome{}, err
+	}
 
 	op := newOperation(h, m, id)
-	session, err := server.Connect(context.WithoutCancel(ctx), op, nil)
+	// The server's handlers read the attribution from their context.
+	session, err := server.server.Connect(WithAttribution(context.WithoutCancel(ctx), m.attribution), op, nil)
 	if err != nil {
 		return outcome{}, &acp.RequestError{Code: ErrorCodeBackendFailed, Message: err.Error()}
 	}

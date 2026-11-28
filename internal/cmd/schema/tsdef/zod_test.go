@@ -1,6 +1,7 @@
 package tsdef
 
 import (
+	"slices"
 	"strings"
 	"testing"
 )
@@ -80,5 +81,41 @@ func TestZodOptionalStringTag(t *testing.T) {
 	}
 	if _, err := ParseZod("zod.ts", []byte(`export const zIdle = defaultOnErrorOptionalStringTag(z.object({}), 1);`)); err == nil {
 		t.Fatal("accepted a non-string tag name")
+	}
+}
+
+func TestZodKeyAndTagGuards(t *testing.T) {
+	schemas, err := ParseZod("zod.ts", []byte(`
+export const zScope = forbidKeys(z.object({ requestId: z.string() }), ["sessionId", "toolCallId"]);
+export const zReserved = untaggedFallback(z.object({ value: z.string() }), "type", { reserved: ["boolean"] });
+export const zAllowed = untaggedFallback(z.object({ command: z.string() }), "type", { allowed: ["stdio"] });
+export const zRequest = requireCompanionKey(z.object({ sessionId: z.string().nullish(), toolCallId: z.string().nullish() }), "toolCallId", "sessionId");
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]Zod{
+		"zScope":    {Kind: "forbidKeys", Tags: []string{"sessionId", "toolCallId"}},
+		"zReserved": {Kind: "reservedTags", Tag: "type", Tags: []string{"boolean"}},
+		"zAllowed":  {Kind: "allowedTags", Tag: "type", Tags: []string{"stdio"}},
+		"zRequest":  {Kind: "companionKey", Tag: "toolCallId", Tags: []string{"sessionId"}},
+	} {
+		got := schemas[name]
+		if got.Kind != want.Kind || got.Tag != want.Tag || !slices.Equal(got.Tags, want.Tags) || got.Inner == nil || got.Inner.Kind != "object" {
+			t.Errorf("%s = %+v, want kind %s tag %q tags %v around an object", name, got, want.Kind, want.Tag, want.Tags)
+		}
+	}
+	for _, source := range []string{
+		`export const zA = forbidKeys(z.object({}), []);`,
+		`export const zA = forbidKeys(z.object({}), "type");`,
+		`export const zA = untaggedFallback(z.object({}), "type", { other: ["a"] });`,
+		`export const zA = untaggedFallback(z.object({}), "type", { reserved: ["a"], allowed: ["b"] });`,
+		`export const zA = untaggedFallback(z.object({}), 1, { reserved: ["a"] });`,
+		`export const zA = requireCompanionKey(z.object({}), "a");`,
+		`export const zA = requireCompanionKey(z.object({}), "a", 1);`,
+	} {
+		if _, err := ParseZod("zod.ts", []byte(source)); err == nil {
+			t.Errorf("%s: parsed, want an error", source)
+		}
 	}
 }

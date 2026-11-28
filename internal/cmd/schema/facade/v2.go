@@ -1,6 +1,6 @@
 package facade
 
-// V2 is the method table for the draft ACP v2 façade in acp2.
+// V2 is the method table for the ACP v2 (preview) façade in acp2.
 //
 // Which methods are required is this table's call: the upstream v2 SDK
 // registers handlers per method and enforces nothing. The split keeps the

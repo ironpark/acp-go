@@ -2,9 +2,56 @@
 
 All notable changes to this module are recorded here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Unstable areas
-(`acpmcp`, MCP-over-ACP, subagents, providers) may change in any release.
+(`acpmcp`, MCP-over-ACP, providers) may change in any release.
 
 ## [Unreleased]
+
+### Schema
+
+- Pinned the TypeScript SDK at `6b84c6d` (2.12.0). The ACP schema moves to **v1.35.0**, and v2 to
+  **2.0.0-beta.4**. Upstream moved v2 from draft to preview, and the documentation here follows.
+  No method is added.
+- **Stabilized upstream:** subagent sessions (`subagent_update`, `session_message`,
+  `session_message_chunk`, `StateUpdate`, `SessionReference`, `SubagentCapabilities`) in v1, and
+  plan operations (`plan_update`, `plan_removed`, `PlanCapabilities`) in both versions. Their Go
+  types are unchanged and lose the `Experimental:` note.
+- **MCP request attribution (unstable):** `MessageMCPRequest` gains optional `SessionID` and
+  `ToolCallID`, naming the session and tool call an `mcp/message` request was sent for. Validated
+  decoding rejects a `toolCallId` without a `sessionId`.
+- **Stricter validated decoding**, following three new SDK helpers the generator and evaluator now
+  support (`forbidKeys`, `untaggedFallback`, `requireCompanionKey`):
+  - v1 `session/set_config_option` and the initial config options reject
+    `{"type":"boolean","value":"<string>"}` instead of reading the string as a value id.
+  - v1 `McpServer` takes the stdio variant only for an omitted `type` or `"stdio"`; an unknown
+    `type` is rejected. Plain decoding still falls back to stdio.
+  - v2 elicitation scopes reject the other scope's keys (`requestId` on a session scope,
+    `sessionId`/`toolCallId` on a request scope), and titled multi-select items reject a `type`.
+- Reference fixtures (`zod-v1.json`, `zod-v2.json`) gain cases for these rules, checked against
+  Zod 4.6.7; the evaluator snapshots are rewritten.
+
+### Added
+
+- `acpmcp.WithAttribution`, `acpmcp.AttributionFrom` and `acpmcp.Attribution`: an agent names the
+  session and tool call of an MCP request through the call's context, and the client's MCP server
+  handler reads them. The host answers `-32602` for a `toolCallId` without a `sessionId`.
+- `acpmcp.WithAdmit`, an option of `HostV1.Add` and `HostV2.Add`: a check that runs before the
+  MCP server sees an `mcp/message` request and decides whether it is served, from the method, the
+  tool name and the attribution (`acpmcp.Request`). Returning an `acpmcp.SessionError`, which
+  `Request.RequireSession` and `Request.RejectSession` build, answers the agent `-32602` with
+  `data.serverId` and `data.sessionId`; any other error answers `-33002`. Ported from the
+  TypeScript SDK's `admit` (2.11.0).
+- `acp2.CheckMCPServers` returns `-32602` for the first MCP server of a session setup request the
+  agent cannot accept: a repeated `name`, a transport missing from `capabilities.session.mcp`, or
+  a stdio `command` that is not an absolute path (POSIX or Windows syntax). Ported from the
+  TypeScript SDK's `assertSupportedMcpServers`.
+
+### Breaking changes
+
+- **v2 `CompactionUpdate.Status`** is now `optional.Value[CompactionStatus]`: upstream made it a
+  patch field, where omitted keeps the status, `null` resets it to `in_progress` and a value
+  replaces it. Write `optional.Of(status)` where a plain status was assigned.
+- **v2 `UsageUpdate.Meta`** is now `optional.Value[Meta]`, a metadata patch like the other
+  updates' `_meta`.
 
 ## [0.7.0] - 2026-11-20
 

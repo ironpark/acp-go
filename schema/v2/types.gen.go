@@ -12,7 +12,7 @@ import (
 
 // RequestPermissionRequest is a request for user permission to proceed with an operation.
 //
-// Sent when the agent needs authorization before performing a sensitive operation.
+// Sent when the Agent needs authorization before performing a sensitive operation.
 //
 // See protocol docs: [Requesting Permission]
 //
@@ -20,12 +20,13 @@ import (
 type RequestPermissionRequest struct {
 	// The session ID for this request.
 	SessionID SessionID `json:"sessionId"`
-	// Human-readable title for the permission prompt.
+	// Human-readable title shown with the permission prompt, in plain text.
 	//
 	// This title is specific to the permission prompt and does not update any
 	// subject's displayed title.
 	Title string `json:"title"`
 	// Optional human-readable explanation of why permission is needed.
+	// May contain Markdown.
 	//
 	// This text is specific to the permission prompt and does not update any
 	// subject's displayed content. Omitted and `null` are equivalent and mean no separate
@@ -44,7 +45,7 @@ type RequestPermissionRequest struct {
 
 // Represents an upsert for a tool call that the language model has requested.
 //
-// Tool calls are actions that the agent executes on behalf of the language model,
+// Tool calls are actions that the Agent executes on behalf of the language model,
 // such as reading files, executing code, or fetching data from external sources.
 //
 // Only `toolCallId` is required. Other fields have patch semantics:
@@ -52,7 +53,7 @@ type RequestPermissionRequest struct {
 // unsets the value, and concrete values replace the previous value. For
 // collection fields, concrete arrays replace the previous collection, and both
 // `null` and `[]` clear the collection. A concrete `_meta` object instead
-// patches the stored metadata by top-level key. When a client receives a tool
+// patches the stored metadata by top-level key. When a Client receives a tool
 // call ID it has not seen before, omitted fields start at their protocol defaults.
 //
 // See protocol docs: [Tool Calls]
@@ -65,16 +66,16 @@ type ToolCallUpdate struct {
 	//
 	// This field is optional and has patch semantics. Omission means no
 	// change, `null` clears the name, and a string replaces it. For a tool
-	// call ID the client has not seen before, omission or `null` means that no
+	// call ID the Client has not seen before, omission or `null` means that no
 	// tool name is available.
 	Name optional.Value[string] `json:"name,omitzero"`
-	// Human-readable title describing what the tool is doing.
+	// Human-readable plain-text title describing what the tool is doing.
 	//
 	// Omission leaves the title unchanged, `null` unsets it, and a string replaces it.
 	// A new tool call starts without a title.
 	Title optional.Value[string] `json:"title,omitzero"`
 	// The category of tool being invoked.
-	// Helps clients choose appropriate icons and UI treatment.
+	// Helps Clients choose appropriate icons and UI treatment.
 	//
 	// Omission leaves the kind unchanged, `null` resets it to `other`, and a value replaces it.
 	// A new tool call starts as `other`.
@@ -88,7 +89,7 @@ type ToolCallUpdate struct {
 	// Content produced by the tool call.
 	Content optional.Value[[]ToolCallContent] `json:"content,omitzero"`
 	// File locations affected by this tool call.
-	// Enables "follow-along" features in clients.
+	// Enables "follow-along" features in Clients.
 	Locations optional.Value[[]ToolCallLocation] `json:"locations,omitzero"`
 	// Raw input parameters sent to the tool.
 	RawInput jsontext.Value `json:"rawInput,omitzero"`
@@ -105,7 +106,7 @@ type ToolCallUpdate struct {
 	Meta optional.Value[Meta] `json:"_meta,omitzero"`
 }
 
-// Optional annotations for the client. The client can use annotations to inform how objects are used or displayed
+// Optional annotations for the Client. The Client can use annotations to inform how objects are used or displayed
 type Annotations struct {
 	// Intended recipients for this content, such as the user or assistant.
 	//
@@ -117,7 +118,7 @@ type Annotations struct {
 	//
 	// Omitted and `null` are equivalent and mean the modification time is not reported.
 	LastModified *string `json:"lastModified,omitzero"`
-	// Relative importance of this content when clients choose what to surface, from 0 (least
+	// Relative importance of this content when Clients choose what to surface, from 0 (least
 	// important) to 1 (most important).
 	//
 	// Omitted and `null` are equivalent and mean no priority is specified.
@@ -128,19 +129,21 @@ type Annotations struct {
 
 // An optionally-sized icon that can be displayed in a user interface.
 type Icon struct {
-	// A standard URI pointing to an icon resource. MUST be an `https:` or `data:` URI.
-	// Clients reject other schemes, fetch without credentials, and do not follow
-	// scheme- or origin-changing redirects.
+	// A standard URI pointing to an icon resource. May be an HTTP/HTTPS URL or a
+	// `data:` URI with Base64-encoded image data.
+	//
+	// Clients MUST accept only `https:` and `data:` URIs, MUST fetch without
+	// credentials, and MUST NOT follow redirects that change the scheme or origin.
 	Src string `json:"src"`
 	// Optional MIME type override if the source MIME type is missing or generic.
 	//
 	// Omitted and `null` are equivalent and mean the source MIME type is used.
 	MIMEType *MediaType `json:"mimeType,omitzero"`
 	// Optional array of strings that specify sizes at which the icon can be used.
-	// Each string should be in `WxH` format (e.g., `"48x48"`, `"96x96"`) or
+	// Each string SHOULD be in `WxH` format (e.g., `"48x48"`, `"96x96"`) or
 	// `"any"` for scalable formats like SVG.
 	//
-	// If not provided, the client should assume that the icon can be used at any size.
+	// If not provided, the Client SHOULD assume that the icon can be used at any size.
 	//
 	// Omitted and `null` are equivalent and mean no sizes are specified.
 	Sizes []string `json:"sizes,omitzero"`
@@ -154,7 +157,7 @@ type Icon struct {
 
 // Text-based resource contents.
 type TextResourceContents struct {
-	// Text payload carried by this content block.
+	// The contents of the resource. Its `mimeType`, when provided, describes the format.
 	Text string `json:"text"`
 	// URI associated with this resource or media payload.
 	URI string `json:"uri"`
@@ -206,8 +209,8 @@ type DiffPatch struct {
 
 // ToolCallLocation is a file location being accessed or modified by a tool.
 //
-// Enables clients to implement "follow-along" features that track
-// which files the agent is working with in real-time.
+// Enables Clients to implement "follow-along" features that track
+// which files the Agent is working with in real-time.
 //
 // See protocol docs: [Following the Agent]
 //
@@ -223,9 +226,6 @@ type ToolCallLocation struct {
 }
 
 // Client-initiated controls a tool call currently supports.
-//
-// A malformed value falls back to no controls, so the Client never sends a request the
-// Agent did not advertise.
 //
 // See protocol docs: [Cancelling Tool Calls]
 //
@@ -252,9 +252,9 @@ type ToolCallCancelCapabilities struct {
 type PermissionOption struct {
 	// Identifier for this permission option. MUST be unique within the request.
 	OptionID PermissionOptionID `json:"optionId"`
-	// Human-readable label to display to the user.
+	// Human-readable label for this choice, shown to the user as plain text.
 	Name string `json:"name"`
-	// Hint about the nature of this permission option.
+	// What selecting this option means. Clients can also use it to choose how to display the option.
 	Kind PermissionOptionKind `json:"kind"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -263,7 +263,7 @@ type PermissionOption struct {
 // Session-scoped elicitation, optionally tied to a specific tool call.
 //
 // When `toolCallId` is set, the elicitation is tied to a specific tool call.
-// This is useful when an agent receives an elicitation from an MCP server
+// This is useful when an Agent receives an elicitation from an MCP server
 // during a tool call and needs to redirect it to the user.
 type ElicitationSessionScope struct {
 	// The session this elicitation is tied to.
@@ -289,17 +289,17 @@ type ElicitationRequestScope struct {
 type ElicitationSchema struct {
 	// Type discriminator. Always `"object"`. Any other value is rejected.
 	Type ElicitationSchemaType `json:"type"`
-	// Optional title for the schema.
+	// Optional plain-text title for the form as a whole.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no title is provided.
 	Title *string `json:"title,omitzero"`
-	// Property definitions (must be primitive types).
+	// Property definitions (MUST be primitive types).
 	Properties map[string]ElicitationPropertySchema `json:"properties"`
 	// List of required property names.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no property names are required.
 	Required []string `json:"required,omitzero"`
-	// Optional description of what this schema represents.
+	// Optional plain-text description of what the form asks the user to provide.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no schema description is provided.
 	Description *string `json:"description,omitzero"`
@@ -311,9 +311,9 @@ type ElicitationSchema struct {
 type EnumOption struct {
 	// The constant value for this option.
 	Const string `json:"const"`
-	// Human-readable title for this option.
+	// Human-readable title for this choice, in plain text. `const` holds the corresponding value.
 	Title string `json:"title"`
-	// Human-readable description.
+	// Plain-text description to help the user choose between options.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
@@ -321,7 +321,7 @@ type EnumOption struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Items definition for titled multi-select enum properties.
+// Titled multi-select items use `anyOf` and omit `type`.
 type TitledMultiSelectItems struct {
 	// Titled enum options. Must contain at least one option.
 	AnyOf []EnumOption `json:"anyOf"`
@@ -331,7 +331,17 @@ type TitledMultiSelectItems struct {
 
 // Request parameters for `mcp/message`, sent from consumer to provider.
 //
+// `sessionId` and `toolCallId` name the session and tool call the request was
+// sent for. Both are optional. The provider can use `sessionId` to choose
+// which session the request runs for, and `toolCallId` to show the request
+// with the tool call that the Agent reports. Neither field grants
+// permission to run the request.
+//
+// See RFD: [MCP-over-ACP]
+//
 // Experimental: not part of the spec yet; it may change or be removed.
+//
+// [MCP-over-ACP]: https://agentclientprotocol.com/rfds/mcp-over-acp#session-and-tool-call-attribution
 type MessageMCPRequest struct {
 	// The declared ACP MCP server receiving this request.
 	ServerID MCPServerACPID `json:"serverId"`
@@ -341,13 +351,28 @@ type MessageMCPRequest struct {
 	Method string `json:"method"`
 	// Optional inner MCP params. Null is equivalent to omission.
 	Params map[string]jsontext.Value `json:"params,omitzero"`
+	// The session whose work caused this request. It is the `sessionId` the
+	// Agent uses on `session/update` for that work. For a child session's work,
+	// that is the child's ID.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent supplied
+	// no session. The Agent SHOULD include it when it knows the session, and
+	// MUST NOT send another session's ID when it does not. A provider that
+	// needs the session to run the request MAY reject a request without it.
+	SessionID *SessionID `json:"sessionId,omitzero"`
+	// The tool call in that session that this request is part of. It is the
+	// `toolCallId` the Agent uses to report the call in `session/update`. The
+	// Agent SHOULD report the tool call before it sends the request.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent supplied
+	// no tool call. The Agent MUST NOT send it without `sessionId`. More than
+	// one request can name the same tool call.
+	ToolCallID *ToolCallID `json:"toolCallId,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize. This is ACP metadata, not the inner MCP message's `_meta`.
 	Meta Meta `json:"_meta,omitzero"`
 }
 
 // Allows for sending an arbitrary request that is not part of the ACP spec.
-// Extension methods provide a way to add custom functionality while maintaining
-// protocol compatibility.
 //
 // See protocol docs: [Extensibility]
 //
@@ -356,46 +381,45 @@ type ExtRequest = jsontext.Value
 
 // InitializeResponse is a response to the `initialize` method.
 //
-// Contains the negotiated protocol version and agent capabilities.
+// Contains the negotiated protocol version and Agent capabilities.
 //
 // See protocol docs: [Initialization]
 //
 // [Initialization]: https://agentclientprotocol.com/protocol/v2/draft/initialization
 type InitializeResponse struct {
-	// The highest protocol version supported by the agent that is at or below
-	// the version requested by the client. If no such version exists,
+	// The highest protocol version supported by the Agent that is at or below
+	// the version requested by the Client. If no such version exists,
 	// initialization fails with error code -32022.
 	//
-	// The client must check that it supports this version and should disconnect
+	// The Client MUST check that it supports this version and SHOULD disconnect
 	// if it does not.
 	ProtocolVersion ProtocolVersion `json:"protocolVersion"`
 	// Information about the implementation sending this initialize response.
 	Info Implementation `json:"info"`
-	// Capabilities supported by the agent.
+	// Capabilities supported by the Agent.
 	Capabilities *AgentCapabilities `json:"capabilities,omitzero"`
-	// Authentication methods supported by the agent.
+	// Authentication methods supported by the Agent.
 	//
-	// Optional. Omitted or empty means the agent does not advertise the
+	// Optional. Omitted or empty means the Agent does not advertise the
 	// `auth/login` and `auth/logout` methods. Supplying one or more methods means
-	// the agent MUST support both `auth/login` and `auth/logout`.
+	// the Agent MUST support both `auth/login` and `auth/logout`.
 	AuthMethods []AuthMethod `json:"authMethods,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Metadata about the implementation of the client or agent.
+// Metadata about the implementation of the Client or Agent.
 // Describes the name and version of an ACP implementation, with an optional
 // title for UI representation.
 type Implementation struct {
-	// Intended for programmatic or logical use, but can be used as a display
-	// name fallback if title isn't present.
+	// Name intended for programmatic or logical use. It can also serve as the
+	// plain-text display name when `title` is absent.
 	Name string `json:"name"`
-	// Intended for UI and end-user contexts and optimized to be human-readable
-	// and easily understood.
+	// Optional human-readable title chosen to make the implementation easy to
+	// recognize in the user interface. The title is plain text.
 	//
-	// If not provided, the name should be used for display.
-	//
-	// Omitted and `null` are equivalent and mean the `name` is used for display.
+	// Omission and `null` are equivalent. When displaying an implementation without a title,
+	// the receiver SHOULD use `name`.
 	Title *string `json:"title,omitzero"`
 	// Version of the implementation. Can be displayed to the user or used
 	// for debugging or metrics purposes. (e.g. "1.0.0").
@@ -404,34 +428,34 @@ type Implementation struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Capabilities supported by the agent.
+// Capabilities supported by the Agent.
 //
-// Advertised during initialization to inform the client about
+// Advertised during initialization to inform the Client about
 // available features and content types.
 //
 // See protocol docs: [Agent Capabilities]
 //
 // [Agent Capabilities]: https://agentclientprotocol.com/protocol/v2/draft/initialization#agent-capabilities
 type AgentCapabilities struct {
-	// Session capabilities supported by the agent.
+	// Session capabilities supported by the Agent.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not support the
-	// `session*` methods. Supplying `{}` means the agent supports the
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not support the
+	// `session*` methods. Supplying `{}` means the Agent supports the
 	// baseline session methods: `session/new`, `session/list`,
 	// `session/resume`, `session/close`, `session/prompt`, `session/cancel`,
 	// and `session/update`.
 	Session *SessionCapabilities `json:"session,omitzero"`
-	// Authentication-related extension capabilities supported by the agent.
+	// Authentication-related extension capabilities supported by the Agent.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise any
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise any
 	// authentication-related extensions. This field does not advertise support
 	// for `auth/login` or `auth/logout`. Those methods are advertised by a
 	// non-empty `authMethods` list in the `initialize` response.
 	Auth *AgentAuthCapabilities `json:"auth,omitzero"`
-	// Provider configuration capabilities supported by the agent.
+	// Provider configuration capabilities supported by the Agent.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports provider configuration methods.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports provider configuration methods.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Providers *ProvidersCapabilities `json:"providers,omitzero"`
@@ -439,13 +463,13 @@ type AgentCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Session capabilities supported by the agent.
+// Session capabilities supported by the Agent.
 //
-// Supplying `{}` means the agent supports the baseline session methods:
+// Supplying `{}` means the Agent supports the baseline session methods:
 // `session/new`, `session/list`, `session/resume`, `session/close`,
 // `session/prompt`, `session/cancel`, and `session/update`.
 //
-// Agents that support sessions **MAY** support additional session methods,
+// Agents that support sessions MAY support additional session methods,
 // prompt content types, and MCP transports by specifying additional
 // capabilities.
 //
@@ -453,73 +477,73 @@ type AgentCapabilities struct {
 //
 // [Session Capabilities]: https://agentclientprotocol.com/protocol/v2/draft/initialization#session-capabilities
 type SessionCapabilities struct {
-	// Prompt capabilities supported by the agent in `session/prompt` requests.
+	// Prompt capabilities supported by the Agent in `session/prompt` requests.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise any
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise any
 	// prompt extensions beyond the baseline text and resource-link content
 	// required by `session/prompt`.
 	Prompt *PromptCapabilities `json:"prompt,omitzero"`
-	// MCP capabilities supported by the agent for session lifecycle requests.
+	// MCP capabilities supported by the Agent for session lifecycle requests.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise MCP
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise MCP
 	// server transport support for sessions.
 	MCP *MCPCapabilities `json:"mcp,omitzero"`
-	// Whether the agent supports `session/delete`.
+	// Whether the Agent supports `session/delete`.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports deleting sessions from `session/list`.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports deleting sessions from `session/list`.
 	Delete *SessionDeleteCapabilities `json:"delete,omitzero"`
-	// Whether the agent supports `additionalDirectories` on supported session lifecycle requests.
+	// Whether the Agent supports `additionalDirectories` on supported session lifecycle requests.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports `additionalDirectories` on
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports `additionalDirectories` on
 	// supported session lifecycle requests.
 	//
-	// Agents may return `SessionInfo.additionalDirectories` to report the
+	// Agents MAY return `SessionInfo.additionalDirectories` to report the
 	// complete ordered additional-root list associated with a listed session.
 	AdditionalDirectories *SessionAdditionalDirectoriesCapabilities `json:"additionalDirectories,omitzero"`
-	// Whether the agent supports `systemPrompt` on session lifecycle requests.
+	// Whether the Agent supports `systemPrompt` on session lifecycle requests.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports `systemPrompt` in `append` mode.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports `systemPrompt` in `append` mode.
 	SystemPrompt *SessionSystemPromptCapabilities `json:"systemPrompt,omitzero"`
-	// Whether the agent supports `session/fork`.
+	// Whether the Agent supports `session/fork`.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports forking sessions.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports forking sessions.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Fork *SessionForkCapabilities `json:"fork,omitzero"`
-	// Whether the agent supports `session/archive` and `session/unarchive`.
+	// Whether the Agent supports `session/archive` and `session/unarchive`.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports both methods, the `archived` filter on
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports both methods, the `archived` filter on
 	// `session/list`, and `SessionInfo.archived`.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Archive *SessionArchiveCapabilities `json:"archive,omitzero"`
-	// Whether the agent supports `session/status`.
+	// Whether the Agent supports `session/status`.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports checking session status.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports checking session status.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Status *SessionStatusCapabilities `json:"status,omitzero"`
-	// Whether the agent supports `session/options`.
+	// Whether the Agent supports `session/options`.
 	//
-	// Optional. Omitted or `null` both mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports `session/options` and accepts initial
+	// Optional. Omitted or `null` both mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports `session/options` and accepts initial
 	// config option values on session setup requests.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Options *SessionOptionsCapabilities `json:"options,omitzero"`
-	// Whether the agent supports `session/set_title`.
+	// Whether the Agent supports `session/set_title`.
 	//
 	// Agents report titles through `session/list` and `session_info_update` without this
 	// capability. It only advertises that Clients can set titles.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports setting session titles.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports setting session titles.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Title *SessionTitleCapabilities `json:"title,omitzero"`
@@ -527,16 +551,16 @@ type SessionCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Prompt capabilities supported by the agent in `session/prompt` requests.
+// Prompt capabilities supported by the Agent in `session/prompt` requests.
 //
-// Baseline agent functionality requires support for `text`
+// Baseline Agent functionality requires support for `text`
 // and `resource_link` content blocks in prompt requests.
 //
-// Other variants must be explicitly opted in to.
+// Other content types need one of these capabilities.
 // Capabilities for different types of content in prompt requests.
 //
 // Indicates which content types beyond the baseline (text and resource links)
-// the agent can process.
+// the Agent can process.
 //
 // See protocol docs: [Session Prompt Capabilities]
 //
@@ -544,27 +568,27 @@ type SessionCapabilities struct {
 type PromptCapabilities struct {
 	// Agent supports `image` content blocks.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports image content in prompts.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports image content in prompts.
 	Image *PromptImageCapabilities `json:"image,omitzero"`
 	// Agent supports `audio` content blocks.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports audio content in prompts.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports audio content in prompts.
 	Audio *PromptAudioCapabilities `json:"audio,omitzero"`
 	// Agent supports embedded context in `session/prompt` requests.
 	//
 	// When enabled, the Client is allowed to include `resource` content blocks
 	// in prompt requests for pieces of context that are referenced in the message.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports embedded context in prompts.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports embedded context in prompts.
 	EmbeddedContext *PromptEmbeddedContextCapabilities `json:"embeddedContext,omitzero"`
 	// Agent supports `skill` content blocks.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
 	// Supplying `{}` means a prompt may contain one `skill` content block, as its first block.
-	// An agent that sends `skill` entries in `availableCommands` MUST advertise this capability.
+	// An Agent that sends `skill` entries in `availableCommands` MUST advertise this capability.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Skill *PromptSkillCapabilities `json:"skill,omitzero"`
@@ -574,7 +598,7 @@ type PromptCapabilities struct {
 
 // Capabilities for image content in prompt requests.
 //
-// Supplying `{}` means the agent supports image content in prompts.
+// Supplying `{}` means the Agent supports image content in prompts.
 type PromptImageCapabilities struct {
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -582,7 +606,7 @@ type PromptImageCapabilities struct {
 
 // Capabilities for audio content in prompt requests.
 //
-// Supplying `{}` means the agent supports audio content in prompts.
+// Supplying `{}` means the Agent supports audio content in prompts.
 type PromptAudioCapabilities struct {
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -590,7 +614,7 @@ type PromptAudioCapabilities struct {
 
 // Capabilities for embedded context in prompt requests.
 //
-// Supplying `{}` means the agent supports embedded context in prompts.
+// Supplying `{}` means the Agent supports embedded context in prompts.
 type PromptEmbeddedContextCapabilities struct {
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -599,13 +623,13 @@ type PromptEmbeddedContextCapabilities struct {
 // Capabilities for `skill` content blocks in prompt requests.
 //
 // Supplying `{}` means a prompt may contain one `skill` content block, as
-// its first block. The agent opts in to more with the `inline` field.
+// its first block. The Agent opts in to more with the `inline` field.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type PromptSkillCapabilities struct {
 	// Agent supports `skill` content blocks at any position in a prompt.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
 	// Supplying `{}` means a prompt may contain any number of `skill` content blocks, at any
 	// position.
 	Inline *PromptSkillInlineCapabilities `json:"inline,omitzero"`
@@ -624,22 +648,22 @@ type PromptSkillInlineCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// MCP capabilities supported by the agent for session lifecycle requests.
+// MCP capabilities supported by the Agent for session lifecycle requests.
 type MCPCapabilities struct {
 	// Agent supports `stdio` MCP servers.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports stdio MCP server transports.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports stdio MCP server transports.
 	Stdio *MCPStdioCapabilities `json:"stdio,omitzero"`
 	// Agent supports `http` MCP servers.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports HTTP MCP server transports.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports HTTP MCP server transports.
 	HTTP *MCPHTTPCapabilities `json:"http,omitzero"`
 	// Agent supports `acp` MCP servers.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports ACP MCP server transports.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports ACP MCP server transports.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	ACP *MCPACPCapabilities `json:"acp,omitzero"`
@@ -649,7 +673,7 @@ type MCPCapabilities struct {
 
 // Capabilities for stdio MCP server transports.
 //
-// Supplying `{}` means the agent supports stdio MCP server transports.
+// Supplying `{}` means the Agent supports stdio MCP server transports.
 type MCPStdioCapabilities struct {
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -657,7 +681,7 @@ type MCPStdioCapabilities struct {
 
 // Capabilities for HTTP MCP server transports.
 //
-// Supplying `{}` means the agent supports HTTP MCP server transports.
+// Supplying `{}` means the Agent supports HTTP MCP server transports.
 type MCPHTTPCapabilities struct {
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -665,7 +689,7 @@ type MCPHTTPCapabilities struct {
 
 // Capabilities for ACP MCP server transports.
 //
-// Supplying `{}` means the agent supports ACP MCP server transports.
+// Supplying `{}` means the Agent supports ACP MCP server transports.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type MCPACPCapabilities struct {
@@ -675,7 +699,7 @@ type MCPACPCapabilities struct {
 
 // Capabilities for the `session/delete` method.
 //
-// Supplying `{}` means the agent supports deleting sessions from `session/list`.
+// Supplying `{}` means the Agent supports deleting sessions from `session/list`.
 type SessionDeleteCapabilities struct {
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -683,8 +707,8 @@ type SessionDeleteCapabilities struct {
 
 // Capabilities for additional session directories support.
 //
-// Supplying `{}` means the agent supports the `additionalDirectories` field on
-// supported session lifecycle requests. Agents may return
+// Supplying `{}` means the Agent supports the `additionalDirectories` field on
+// supported session lifecycle requests. Agents MAY return
 // `SessionInfo.additionalDirectories` in `session/list` to report the
 // complete ordered additional-root list associated with a listed session.
 type SessionAdditionalDirectoriesCapabilities struct {
@@ -692,29 +716,29 @@ type SessionAdditionalDirectoriesCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Capabilities for client-provided system prompts.
+// Capabilities for Client-provided system prompts.
 //
-// Supplying `{}` means the agent supports `systemPrompt` on session lifecycle
+// Supplying `{}` means the Agent supports `systemPrompt` on session lifecycle
 // requests in `append` mode.
 type SessionSystemPromptCapabilities struct {
-	// Delivery modes the agent supports in addition to `append`.
+	// Delivery modes the Agent supports in addition to `append`.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent supports only `append`.
+	// Optional. Omitted and `null` are equivalent and mean the Agent supports only `append`.
 	Mode *SessionSystemPromptModeCapabilities `json:"mode,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// System prompt delivery modes the agent supports in addition to `append`.
+// System prompt delivery modes the Agent supports in addition to `append`.
 //
-// `append` has no entry because every agent advertising `session.systemPrompt`
+// `append` has no entry because every Agent advertising `session.systemPrompt`
 // supports it.
 type SessionSystemPromptModeCapabilities struct {
-	// Whether the agent supports `override` mode.
+	// Whether the Agent supports `override` mode.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports replacing its built-in default
-	// instructions with the client-provided system prompt.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports replacing its built-in default
+	// instructions with the Client-provided system prompt.
 	Override *SessionSystemPromptOverrideCapabilities `json:"override,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -722,8 +746,8 @@ type SessionSystemPromptModeCapabilities struct {
 
 // Capabilities for the `override` system prompt mode.
 //
-// Supplying `{}` means the agent supports replacing its built-in default
-// instructions with the client-provided system prompt.
+// Supplying `{}` means the Agent supports replacing its built-in default
+// instructions with the Client-provided system prompt.
 type SessionSystemPromptOverrideCapabilities struct {
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -731,7 +755,7 @@ type SessionSystemPromptOverrideCapabilities struct {
 
 // Capabilities for the `session/fork` method.
 //
-// Supplying `{}` means the agent supports forking sessions.
+// Supplying `{}` means the Agent supports forking sessions.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type SessionForkCapabilities struct {
@@ -741,7 +765,7 @@ type SessionForkCapabilities struct {
 
 // Capabilities for `session/archive` and `session/unarchive`.
 //
-// Supplying `{}` means the agent supports both methods, the `archived` filter on
+// Supplying `{}` means the Agent supports both methods, the `archived` filter on
 // `session/list`, and `SessionInfo.archived`.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
@@ -752,7 +776,7 @@ type SessionArchiveCapabilities struct {
 
 // Capabilities for the `session/status` method.
 //
-// Supplying `{}` means the agent supports checking session status.
+// Supplying `{}` means the Agent supports checking session status.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type SessionStatusCapabilities struct {
@@ -762,7 +786,7 @@ type SessionStatusCapabilities struct {
 
 // Capabilities for the `session/options` method.
 //
-// Supplying `{}` means the agent supports `session/options` and accepts initial config
+// Supplying `{}` means the Agent supports `session/options` and accepts initial config
 // option values on session setup requests.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
@@ -773,7 +797,7 @@ type SessionOptionsCapabilities struct {
 
 // Capabilities for Client-set session titles.
 //
-// Supplying `{}` means the agent supports `session/set_title`. Agents report titles
+// Supplying `{}` means the Agent supports `session/set_title`. Agents report titles
 // through `session/list` and `session_info_update` without this capability.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
@@ -782,16 +806,16 @@ type SessionTitleCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Authentication-related extension capabilities supported by the agent.
+// Authentication-related extension capabilities supported by the Agent.
 //
 // This object does not advertise support for `auth/login` or `auth/logout`.
 // Those methods are advertised by a non-empty `authMethods` list in the
 // `initialize` response.
 type AgentAuthCapabilities struct {
-	// Whether the agent supports the `auth/status` method.
+	// Whether the Agent supports the `auth/status` method.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports the `auth/status` method.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports the `auth/status` method.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Status *AuthStatusCapabilities `json:"status,omitzero"`
@@ -799,9 +823,9 @@ type AgentAuthCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Auth status capabilities supported by the agent.
+// Auth status capabilities supported by the Agent.
 //
-// Supplying `{}` means the agent supports the `auth/status` method.
+// Supplying `{}` means the Agent supports the `auth/status` method.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type AuthStatusCapabilities struct {
@@ -809,9 +833,9 @@ type AuthStatusCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Provider configuration capabilities supported by the agent.
+// Provider configuration capabilities supported by the Agent.
 //
-// Supplying `{}` means the agent supports provider configuration methods.
+// Supplying `{}` means the Agent supports provider configuration methods.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type ProvidersCapabilities struct {
@@ -854,7 +878,7 @@ type ProviderInfo struct {
 	// Supported protocol types for this provider.
 	Supported []LLMProtocol `json:"supported"`
 	// Whether this provider is mandatory and cannot be disabled via `providers/disable`.
-	// If true, clients must not call `providers/disable` for this provider ID.
+	// If true, Clients MUST NOT call `providers/disable` for this provider ID.
 	Required bool `json:"required"`
 	// Current effective non-secret routing config.
 	// Null or omitted means provider is disabled.
@@ -901,12 +925,12 @@ type LogoutAuthResponse struct {
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type AuthStatusResponse struct {
-	// Whether the agent can start sessions without the user signing in first.
+	// Whether the Agent can start sessions without the user signing in first.
 	//
 	// Clients use this field to decide whether sign-in is needed. Clients MUST treat
 	// values they do not recognize as `unknown`.
 	State AuthState `json:"state"`
-	// The accounts the agent has configured, for display.
+	// The accounts the Agent has configured, for display.
 	//
 	// Optional. Omitted and empty are equivalent and mean no accounts are reported.
 	// Agents that hold credentials for several providers or accounts SHOULD list each
@@ -916,7 +940,7 @@ type AuthStatusResponse struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// An account or credential the agent has configured, such as a signed-in user
+// An account or credential the Agent has configured, such as a signed-in user
 // account or an API key.
 //
 // All fields are display information only. Clients MUST NOT use them as stable
@@ -925,19 +949,19 @@ type AuthStatusResponse struct {
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type AuthAccount struct {
-	// Human-readable name for the account, suitable for display on its own,
+	// Human-readable name for the account, suitable for display on its own as plain text,
 	// for example `Claude Max`, `OpenAI API key`, or `Vertex AI`.
 	Label string `json:"label"`
-	// Short text shown with the label, such as the credential source, for example
-	// `API key helper`. MUST NOT contain credentials.
+	// Short plain-text description shown with the label, such as the credential source
+	// `API key helper`. Agents MUST NOT put credentials in this field.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no description is reported.
 	Description *string `json:"description,omitzero"`
-	// Whether the agent currently uses this account by default.
+	// Whether the Agent currently uses this account by default.
 	//
 	// Several accounts MAY be active, for example one per provider.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent does not indicate whether this account is in effect.
+	// Optional. Omitted and `null` are equivalent and mean the Agent does not indicate whether this account is in effect.
 	Active *bool `json:"active,omitzero"`
 	// Display name of the user, such as a username or full name.
 	//
@@ -961,6 +985,9 @@ type AuthAccount struct {
 // Updates may arrive before or after this response. Clients MUST NOT overwrite
 // an already-reported state when the response arrives.
 //
+// An Agent whose new session is not `idle` MUST send the session's
+// `state_update` after this response.
+//
 // See protocol docs: [Creating a Session]
 //
 // [Creating a Session]: https://agentclientprotocol.com/protocol/v2/draft/session-setup#creating-a-session
@@ -972,13 +999,13 @@ type NewSessionResponse struct {
 	// Initial session configuration options.
 	//
 	// Optional. Omitted or empty means no config options are advertised.
-	// Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+	// Senders MUST use an array, not `null`.
 	// Later `config_option_update` notifications replace this list.
 	ConfigOptions []SessionConfigOption `json:"configOptions,omitzero"`
-	// Initial commands the agent can execute in this session.
+	// Initial commands the Agent can execute in this session.
 	//
 	// Optional. Omitted or empty means no initial commands are advertised.
-	// Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+	// Senders MUST use an array, not `null`.
 	// Later `available_commands_update` notifications replace this list.
 	AvailableCommands []AvailableCommand `json:"availableCommands,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
@@ -989,9 +1016,10 @@ type NewSessionResponse struct {
 type SessionConfigSelectOption struct {
 	// Unique identifier for this option value.
 	Value SessionConfigValueID `json:"value"`
-	// Human-readable label for this option value.
+	// Human-readable label the Client can display for this option value, in plain text.
 	Name string `json:"name"`
 	// Optional description for this option value.
+	// May contain Markdown.
 	//
 	// Omitted and `null` are equivalent and mean no description is provided.
 	Description *string `json:"description,omitzero"`
@@ -1001,9 +1029,9 @@ type SessionConfigSelectOption struct {
 
 // SessionConfigSelectGroup is a group of possible values for a session configuration option.
 type SessionConfigSelectGroup struct {
-	// Unique identifier for this group.
+	// Identifier for this group. MUST be unique within the option.
 	GroupID SessionConfigGroupID `json:"groupId"`
-	// Human-readable label for this group.
+	// Human-readable label the Client can display as a plain-text group header.
 	Name string `json:"name"`
 	// The set of option values in this group. MUST contain at least one value.
 	Options []SessionConfigSelectOption `json:"options"`
@@ -1029,6 +1057,8 @@ type SessionConfigBoolean struct {
 // ListSessionsResponse is a response from listing sessions.
 type ListSessionsResponse struct {
 	// Array of session information objects.
+	//
+	// Agents SHOULD return the sessions with the most recent activity first.
 	Sessions []SessionInfo `json:"sessions"`
 	// Opaque cursor token. If present, pass this in the next request's cursor parameter
 	// to fetch the next page. Omitted and `null` are equivalent and mean there are no more
@@ -1044,13 +1074,13 @@ type SessionInfo struct {
 	SessionID SessionID `json:"sessionId"`
 	// The working directory for this session. Must be an absolute path.
 	Cwd AbsolutePath `json:"cwd"`
-	// Additional workspace roots reported for this session. Each path must be absolute.
+	// Additional workspace roots reported for this session. Each path MUST be absolute.
 	//
 	// When present, this is the complete ordered additional-root list reported
 	// by the Agent. Omitted and empty values are equivalent: the response
 	// reports no additional roots.
 	AdditionalDirectories []AbsolutePath `json:"additionalDirectories,omitzero"`
-	// Human-readable title for the session
+	// Human-readable title for the session, in plain text.
 	//
 	// Omitted and `null` are equivalent and mean no title is provided.
 	Title *string `json:"title,omitzero"`
@@ -1084,13 +1114,13 @@ type ForkSessionResponse struct {
 	// Initial session configuration options.
 	//
 	// Optional. Omitted or empty means no config options are advertised.
-	// Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+	// Senders MUST use an array, not `null`.
 	// Later `config_option_update` notifications replace this list.
 	ConfigOptions []SessionConfigOption `json:"configOptions,omitzero"`
-	// Initial commands the agent can execute in this session.
+	// Initial commands the Agent can execute in this session.
 	//
 	// Optional. Omitted or empty means no initial commands are advertised.
-	// Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+	// Senders MUST use an array, not `null`.
 	// Later `available_commands_update` notifications replace this list.
 	AvailableCommands []AvailableCommand `json:"availableCommands,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
@@ -1127,8 +1157,8 @@ type SessionStatusResponse struct {
 	// The session's current foreground state, as the same snapshot the Agent sends in
 	// `state_update` notifications.
 	//
-	// Optional. Agents SHOULD include it when `status` is `open`. Omitted, `null`, and
-	// malformed values mean the Agent is not reporting foreground state, and Clients
+	// Optional. Agents SHOULD include it when `status` is `open`. Omitted and `null`
+	// mean the Agent is not reporting foreground state, and Clients
 	// MUST NOT read that as `idle`. This is a snapshot, not a new transition. Clients
 	// MUST NOT count an `idle` snapshot as a new completion.
 	State StateUpdate `json:"state,omitzero"`
@@ -1167,7 +1197,7 @@ type SessionNotFoundErrorData struct {
 type ErrorStopReason struct {
 	// The failure, as a JSON-RPC error object.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the agent is not reporting failure details.
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting failure details.
 	// Agents SHOULD include it.
 	Error *Error `json:"error,omitzero"`
 }
@@ -1209,12 +1239,12 @@ type SessionOptionsResponse struct {
 	// `NewSessionResponse`.
 	//
 	// Optional. Omitted or empty means no config options are advertised.
-	// Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+	// Senders MUST use an array, not `null`.
 	ConfigOptions []SessionConfigOption `json:"configOptions,omitzero"`
 	// Commands the Agent knows the session would have.
 	//
 	// Optional. Omitted or empty means no commands are advertised.
-	// Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+	// Senders MUST use an array, not `null`.
 	//
 	// Advisory. Agents MAY return a partial list. Clients MUST use the commands from the
 	// `session/new` or `session/resume` response and later `available_commands_update`
@@ -1228,7 +1258,7 @@ type SessionOptionsResponse struct {
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type SetSessionTitleResponse struct {
-	// The title the Agent stored.
+	// The plain-text title the Agent stored.
 	//
 	// This differs from the requested title if the Agent normalized it. Clients SHOULD
 	// display this value rather than the one they sent.
@@ -1239,7 +1269,7 @@ type SetSessionTitleResponse struct {
 
 // ResumeSessionResponse is a response from resuming an existing session.
 //
-// The agent MUST send a current `state_update` after any requested history
+// The Agent MUST send a current `state_update` after any requested history
 // replay and before this response, even without replay. The update reports
 // foreground state after resuming. The response alone does not imply `idle`.
 //
@@ -1247,16 +1277,16 @@ type SetSessionTitleResponse struct {
 //
 // [Current-State Synchronization]: https://agentclientprotocol.com/protocol/v2/draft/session-setup#current-state-synchronization
 type ResumeSessionResponse struct {
-	// Initial session configuration options.
+	// Current session configuration options.
 	//
 	// Optional. Omitted or empty means no config options are advertised.
-	// Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+	// Senders MUST use an array, not `null`.
 	// Later `config_option_update` notifications replace this list.
 	ConfigOptions []SessionConfigOption `json:"configOptions,omitzero"`
-	// Initial commands the agent can execute in this session.
+	// Current commands the Agent can execute in this session.
 	//
 	// Optional. Omitted or empty means no initial commands are advertised.
-	// Senders MUST use an array, not `null`. Receivers treat `null` like omission.
+	// Senders MUST use an array, not `null`.
 	// Later `available_commands_update` notifications replace this list.
 	AvailableCommands []AvailableCommand `json:"availableCommands,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
@@ -1292,7 +1322,7 @@ type SetSessionConfigOptionResponse struct {
 // Response acknowledging that a user prompt was inserted into the ACP conversation.
 //
 // This response does not indicate that the prompt was merely received or held, nor that the
-// agent has finished processing it.
+// Agent has finished processing it.
 // Processing and completion are reported through `state_update` session updates.
 //
 // Insertion is the logical addition of a user message with a message ID and a position
@@ -1307,7 +1337,7 @@ type PromptResponse struct {
 	// Required and non-null. Omission and explicit `null` are both invalid.
 	//
 	// The corresponding user-message session update carries this same identifier and may arrive
-	// before or after this response. Agents must echo the message during the live session, but are
+	// before or after this response. Agents MUST echo the message during the live session, but are
 	// not required to retain it. If retained and replayed, the message keeps this identifier.
 	MessageID MessageID `json:"messageId"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
@@ -1315,15 +1345,13 @@ type PromptResponse struct {
 }
 
 // Allows for sending an arbitrary response to an extension request that is not part of the ACP spec.
-// Extension methods provide a way to add custom functionality while maintaining
-// protocol compatibility.
 //
 // See protocol docs: [Extensibility]
 //
 // [Extensibility]: https://agentclientprotocol.com/protocol/v2/draft/extensibility
 type ExtResponse = jsontext.Value
 
-// Notification containing a session update from the agent.
+// Notification containing a session update from the Agent.
 //
 // Agents can send session updates at any point while the session exists.
 //
@@ -1360,7 +1388,7 @@ type TerminalOutput struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Exit information for an agent-owned terminal.
+// Exit information for an Agent-owned terminal.
 //
 // The presence of this object marks the terminal as exited, even when neither
 // an exit code nor a signal is known.
@@ -1370,7 +1398,7 @@ type TerminalExitStatus struct {
 	ExitCode *int64 `json:"exitCode,omitzero"`
 	// Signal that terminated the process, when known.
 	//
-	// Agents should use the conventional platform signal name. POSIX examples
+	// Agents SHOULD use the conventional platform signal name. POSIX examples
 	// include `SIGTERM`, `SIGKILL`, and `SIGINT`. Other platforms may use a
 	// platform-specific name. Omitted and `null` are equivalent.
 	Signal *string `json:"signal,omitzero"`
@@ -1378,20 +1406,17 @@ type TerminalExitStatus struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// TerminalSize is the size of an agent-owned terminal in character cells.
+// TerminalSize is the size of an Agent-owned terminal in character cells.
 type TerminalSize struct {
-	// Number of columns.
+	// Number of columns. At least 1.
 	Cols uint16 `json:"cols"`
-	// Number of rows.
+	// Number of rows. At least 1.
 	Rows uint16 `json:"rows"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
 }
 
 // Client-initiated controls a terminal currently supports.
-//
-// A malformed value falls back to no controls, so the Client never sends a request the
-// Agent did not advertise.
 //
 // See protocol docs: [Cancelling Terminals]
 //
@@ -1423,6 +1448,7 @@ type TerminalCancelCapabilities struct {
 // [Plan Entries]: https://agentclientprotocol.com/protocol/v2/draft/agent-plan#plan-entries
 type PlanEntry struct {
 	// Human-readable description of what this task aims to accomplish.
+	// May contain Markdown.
 	Content string `json:"content"`
 	// The relative importance of this task.
 	// Used to indicate which tasks are most critical to the overall goal.
@@ -1465,9 +1491,6 @@ type PromptSuggestion struct {
 }
 
 // CursorCapabilities is the methods that currently accept a session cursor.
-//
-// A malformed value falls back to no capabilities, so the Client never passes a
-// cursor to a method the Agent did not advertise.
 //
 // See the [Session Cursors RFD].
 //
@@ -1515,7 +1538,7 @@ type CursorMessageAnchor struct {
 //
 // [Restricted methods]: https://agentclientprotocol.com/protocol/v2/draft/subagents#restricted-methods
 type SubagentSessionCapabilities struct {
-	// Permits the client to cancel this child's current work without ending
+	// Permits the Client to cancel this child's current work without ending
 	// the session. Omitted and `null` are equivalent and mean unsupported. An object (including
 	// `{}`) means supported.
 	Cancel *SessionCancelCapabilities `json:"cancel,omitzero"`
@@ -1531,7 +1554,7 @@ type SessionCancelCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Notification sent by the agent when a URL-based elicitation is complete.
+// Notification sent by the Agent when a URL-based elicitation is complete.
 //
 // This notification is not a foreground state update.
 type CompleteElicitationNotification struct {
@@ -1541,7 +1564,7 @@ type CompleteElicitationNotification struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// AuthStatusUpdateNotification is a notification sent by the agent when its authentication status changes.
+// AuthStatusUpdateNotification is a notification sent by the Agent when its authentication status changes.
 //
 // Carries the same fields as the `auth/status` response. Agents that advertise the
 // `auth.status` capability MAY send it at any time after `initialize`, and SHOULD only
@@ -1549,12 +1572,12 @@ type CompleteElicitationNotification struct {
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type AuthStatusUpdateNotification struct {
-	// Whether the agent can start sessions without the user signing in first.
+	// Whether the Agent can start sessions without the user signing in first.
 	//
 	// Clients use this field to decide whether sign-in is needed. Clients MUST treat
 	// values they do not recognize as `unknown`.
 	State AuthState `json:"state"`
-	// The accounts the agent has configured, for display.
+	// The accounts the Agent has configured, for display.
 	//
 	// Optional. Omitted and empty are equivalent and mean no accounts are reported.
 	// Agents that hold credentials for several providers or accounts SHOULD list each
@@ -1565,8 +1588,6 @@ type AuthStatusUpdateNotification struct {
 }
 
 // Allows either side to send an arbitrary notification that is not part of the ACP spec.
-// Extension notifications provide a way to send one-way messages for custom functionality
-// while maintaining protocol compatibility.
 //
 // See protocol docs: [Extensibility]
 //
@@ -1575,47 +1596,47 @@ type ExtNotification = jsontext.Value
 
 // Request parameters for the initialize method.
 //
-// Sent by the client to establish connection and negotiate capabilities.
+// Sent by the Client to establish connection and negotiate capabilities.
 //
 // See protocol docs: [Initialization]
 //
 // [Initialization]: https://agentclientprotocol.com/protocol/v2/draft/initialization
 type InitializeRequest struct {
-	// The latest protocol version supported by the client.
+	// The latest protocol version supported by the Client.
 	ProtocolVersion ProtocolVersion `json:"protocolVersion"`
 	// Information about the implementation sending this initialize request.
 	Info Implementation `json:"info"`
-	// Capabilities supported by the client.
+	// Capabilities supported by the Client.
 	Capabilities *ClientCapabilities `json:"capabilities,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Capabilities supported by the client.
+// Capabilities supported by the Client.
 //
-// Advertised during initialization to inform the agent about
+// Advertised during initialization to inform the Agent about
 // available features and methods.
 //
 // See protocol docs: [Client Capabilities]
 //
 // [Client Capabilities]: https://agentclientprotocol.com/protocol/v2/draft/initialization#client-capabilities
 type ClientCapabilities struct {
-	// Authentication capabilities supported by the client.
-	// Determines which authentication method types the agent may include
+	// Authentication capabilities supported by the Client.
+	// Determines which authentication method types the Agent can include
 	// in its `InitializeResponse`.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the client does not advertise any
+	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise any
 	// authentication-method extensions.
 	Auth *ClientAuthCapabilities `json:"auth,omitzero"`
-	// Elicitation capabilities supported by the client.
-	// Determines which elicitation modes the agent may use.
+	// Elicitation capabilities supported by the Client.
+	// Determines which elicitation modes the Agent can use.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the client does not advertise
+	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise
 	// elicitation support.
 	Elicitation *ElicitationCapabilities `json:"elicitation,omitzero"`
-	// Session-related capabilities supported by the client.
+	// Session-related capabilities supported by the Client.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the client does not advertise any
+	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise any
 	// session-related capabilities. This object only groups capabilities. Supplying `{}`
 	// advertises nothing.
 	//
@@ -1625,18 +1646,18 @@ type ClientCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Authentication capabilities supported by the client.
+// Authentication capabilities supported by the Client.
 //
-// Advertised during initialization to inform the agent which authentication
-// method types the client can handle. This governs opt-in types that require
-// additional client-side support.
+// Advertised during initialization to inform the Agent which authentication
+// method types the Client can handle. This governs opt-in types that require
+// additional Client-side support.
 type ClientAuthCapabilities struct {
-	// Whether the client supports `terminal` authentication methods.
+	// Whether the Client supports `terminal` authentication methods.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the client does not advertise support.
-	// The client should supply `{}` only when it can reproduce the configured
-	// agent invocation in an interactive terminal. Supplying `{}` means the
-	// agent may include `terminal` entries in its authentication methods.
+	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise support.
+	// Supplying `{}` means the Client can reproduce the configured Agent
+	// invocation in an interactive terminal, and the Agent MAY include
+	// `terminal` entries in its authentication methods.
 	Terminal *TerminalAuthCapabilities `json:"terminal,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -1644,7 +1665,7 @@ type ClientAuthCapabilities struct {
 
 // Capabilities for terminal authentication methods.
 //
-// Supplying `{}` means the client can reproduce the configured agent
+// Supplying `{}` means the Client can reproduce the configured Agent
 // invocation in an interactive terminal and supports terminal authentication
 // methods.
 type TerminalAuthCapabilities struct {
@@ -1652,17 +1673,17 @@ type TerminalAuthCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Elicitation capabilities supported by the client.
+// Elicitation capabilities supported by the Client.
 type ElicitationCapabilities struct {
-	// Whether the client supports form-based elicitation.
+	// Whether the Client supports form-based elicitation.
 	//
 	// Optional. Omitted and `null` are equivalent and mean form support is not advertised.
 	// Supplying `{}` explicitly advertises form support.
 	Form *ElicitationFormCapabilities `json:"form,omitzero"`
-	// Whether the client supports URL-based elicitation.
+	// Whether the Client supports URL-based elicitation.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the client does not advertise support.
-	// Supplying `{}` means the client supports URL-based elicitation.
+	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise support.
+	// Supplying `{}` means the Client supports URL-based elicitation.
 	URL *ElicitationURLCapabilities `json:"url,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -1670,7 +1691,7 @@ type ElicitationCapabilities struct {
 
 // Form-based elicitation capabilities.
 //
-// Supplying `{}` means the client supports form-based elicitation.
+// Supplying `{}` means the Client supports form-based elicitation.
 type ElicitationFormCapabilities struct {
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -1678,15 +1699,15 @@ type ElicitationFormCapabilities struct {
 
 // URL-based elicitation capabilities.
 //
-// Supplying `{}` means the client supports URL-based elicitation.
+// Supplying `{}` means the Client supports URL-based elicitation.
 type ElicitationURLCapabilities struct {
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Session-related capabilities supported by the client.
+// Session-related capabilities supported by the Client.
 //
-// This object only groups capabilities. Unlike the agent's `session`
+// This object only groups capabilities. Unlike the Agent's `session`
 // capability, it is not a support marker, and supplying `{}` advertises
 // nothing.
 //
@@ -1694,13 +1715,13 @@ type ElicitationURLCapabilities struct {
 type ClientSessionCapabilities struct {
 	// Support for `prompt_suggestions_update` session updates.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the client does not advertise support.
-	// Supplying `{}` means the client can offer prompt suggestions made of
+	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise support.
+	// Supplying `{}` means the Client can offer prompt suggestions made of
 	// `text` and `resource_link` content blocks.
 	PromptSuggestions *PromptSuggestionsCapabilities `json:"promptSuggestions,omitzero"`
-	// Command types the client understands in addition to `command`.
+	// Command types the Client understands in addition to `command`.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the client does not advertise support
+	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise support
 	// for any of them. This object only groups capabilities. Supplying `{}` advertises nothing.
 	Commands *CommandsCapabilities `json:"commands,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
@@ -1709,27 +1730,27 @@ type ClientSessionCapabilities struct {
 
 // Client support for `prompt_suggestions_update` session updates.
 //
-// Supplying `{}` means the client can offer prompt suggestions made of `text`
-// and `resource_link` content blocks. The client opts in to other content
-// block types with the fields below. They have the same names as the agent's
+// Supplying `{}` means the Client can offer prompt suggestions made of `text`
+// and `resource_link` content blocks. The Client opts in to other content
+// block types with the fields below. They have the same names as the Agent's
 // `session.prompt` capability.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type PromptSuggestionsCapabilities struct {
 	// Whether prompt suggestions may include `image` content blocks.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the client does not advertise support.
-	// Supplying `{}` means the client can offer suggestions that include images.
+	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise support.
+	// Supplying `{}` means the Client can offer suggestions that include images.
 	Image *PromptSuggestionsImageCapabilities `json:"image,omitzero"`
 	// Whether prompt suggestions may include `audio` content blocks.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the client does not advertise support.
-	// Supplying `{}` means the client can offer suggestions that include audio.
+	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise support.
+	// Supplying `{}` means the Client can offer suggestions that include audio.
 	Audio *PromptSuggestionsAudioCapabilities `json:"audio,omitzero"`
 	// Whether prompt suggestions may include `resource` content blocks.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the client does not advertise support.
-	// Supplying `{}` means the client can offer suggestions that include
+	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise support.
+	// Supplying `{}` means the Client can offer suggestions that include
 	// embedded resources.
 	EmbeddedContext *PromptSuggestionsEmbeddedContextCapabilities `json:"embeddedContext,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
@@ -1738,7 +1759,7 @@ type PromptSuggestionsCapabilities struct {
 
 // Capabilities for image content in prompt suggestions.
 //
-// Supplying `{}` means the client can offer suggestions that include images.
+// Supplying `{}` means the Client can offer suggestions that include images.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type PromptSuggestionsImageCapabilities struct {
@@ -1748,7 +1769,7 @@ type PromptSuggestionsImageCapabilities struct {
 
 // Capabilities for audio content in prompt suggestions.
 //
-// Supplying `{}` means the client can offer suggestions that include audio.
+// Supplying `{}` means the Client can offer suggestions that include audio.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type PromptSuggestionsAudioCapabilities struct {
@@ -1758,7 +1779,7 @@ type PromptSuggestionsAudioCapabilities struct {
 
 // Capabilities for embedded resources in prompt suggestions.
 //
-// Supplying `{}` means the client can offer suggestions that include
+// Supplying `{}` means the Client can offer suggestions that include
 // `resource` content blocks.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
@@ -1767,9 +1788,9 @@ type PromptSuggestionsEmbeddedContextCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Command types the client understands in addition to `command`.
+// Command types the Client understands in addition to `command`.
 //
-// Agents MUST NOT send a command type listed here unless the client
+// Agents MUST NOT send a command type listed here unless the Client
 // advertised it. This object only groups capabilities. Supplying `{}`
 // advertises nothing.
 //
@@ -1777,9 +1798,9 @@ type PromptSuggestionsEmbeddedContextCapabilities struct {
 type CommandsCapabilities struct {
 	// Support for `skill` command entries.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the client does not advertise support.
-	// Supplying `{}` means the agent may send `skill` entries in `availableCommands`. The
-	// client invokes them with `skill` content blocks.
+	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise support.
+	// Supplying `{}` means the Agent MAY send `skill` entries in `availableCommands`. The
+	// Client invokes them with `skill` content blocks.
 	Skill *CommandsSkillCapabilities `json:"skill,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -1787,8 +1808,8 @@ type CommandsCapabilities struct {
 
 // Client support for `skill` command entries.
 //
-// Supplying `{}` means the agent may send `skill` entries in
-// `availableCommands`. The client invokes them with `skill` content blocks.
+// Supplying `{}` means the Agent MAY send `skill` entries in
+// `availableCommands`. The Client invokes them with `skill` content blocks.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type CommandsSkillCapabilities struct {
@@ -1862,9 +1883,9 @@ type LogoutAuthRequest struct {
 
 // Request parameters for the `auth/status` method.
 //
-// Queries the agent's current authentication state without changing it.
+// Queries the Agent's current authentication state without changing it.
 //
-// Agents MUST NOT reject it with `auth_required` (`-32000`), since Clients call it to learn
+// Agents MUST NOT reject it with `-32000` (Authentication required), since Clients call it to learn
 // whether authentication is required.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
@@ -1881,13 +1902,13 @@ type AuthStatusRequest struct {
 type NewSessionRequest struct {
 	// The working directory for this session. Must be an absolute path.
 	Cwd AbsolutePath `json:"cwd"`
-	// Additional workspace roots for this session. Each path must be absolute.
+	// Additional workspace roots for this session. Each path MUST be absolute.
 	//
 	// These expand the session's workspace scope without changing `cwd`, which
 	// remains the base for relative paths. When omitted or empty, no
 	// additional roots are activated for the new session.
 	AdditionalDirectories []AbsolutePath `json:"additionalDirectories,omitzero"`
-	// List of MCP (Model Context Protocol) servers the agent should connect to.
+	// List of MCP (Model Context Protocol) servers for the Agent to connect to.
 	MCPServers []MCPServer `json:"mcpServers,omitzero"`
 	// System-level instructions for the new session.
 	//
@@ -1959,6 +1980,7 @@ type ListSessionsRequest struct {
 	// `additionalDirectories` don't. Agents MAY normalize paths when comparing.
 	//
 	// Omitted and `null` are equivalent and mean sessions are not filtered by working directory.
+	// Clients keep the same value when following `nextCursor`.
 	Cwd *AbsolutePath `json:"cwd,omitzero"`
 	// Opaque cursor token from a previous response's nextCursor field for cursor-based pagination
 	//
@@ -1988,8 +2010,8 @@ type DeleteSessionRequest struct {
 
 // Request parameters for forking an existing session.
 //
-// Creates a new session based on the context of an existing one, allowing
-// operations like generating summaries without affecting the original session's history.
+// Creates a new session based on the context of an existing one. The fork can be used
+// for operations like generating summaries without affecting the original session's history.
 //
 // Only available if the Agent supports the `session.fork` capability.
 //
@@ -2010,7 +2032,7 @@ type ForkSessionRequest struct {
 	CursorID *CursorID `json:"cursorId,omitzero"`
 	// The working directory for this session. Must be an absolute path.
 	Cwd AbsolutePath `json:"cwd"`
-	// Additional workspace roots to activate for this session. Each path must be absolute.
+	// Additional workspace roots to activate for this session. Each path MUST be absolute.
 	//
 	// When omitted or empty, no additional roots are activated. When non-empty,
 	// this is the complete resulting additional-root list for the forked
@@ -2020,7 +2042,7 @@ type ForkSessionRequest struct {
 	MCPServers []MCPServer `json:"mcpServers,omitzero"`
 	// System-level instructions for the forked session.
 	//
-	// Optional. Omitted and `null` are equivalent. The Agent may then keep a
+	// Optional. Omitted and `null` are equivalent. The Agent MAY then keep a
 	// system prompt it stored with the source session or use its default
 	// instructions. Clients MUST only send this when the Agent advertises
 	// `session.systemPrompt`, and SHOULD send the same value they used for the
@@ -2069,7 +2091,7 @@ type ArchiveSessionRequest struct {
 // Only available if the Agent supports the `session.archive` capability.
 //
 // Unarchiving returns the session to default `session/list` results with the same ID and
-// saved history. It never loads or resumes the session. Clients that want to continue an
+// saved history. It never resumes the session. Clients that want to continue an
 // archived session SHOULD unarchive it before calling `session/resume`.
 // Unarchiving a session that is not archived succeeds. A session that does not exist
 // gets `-32002`.
@@ -2086,7 +2108,7 @@ type UnarchiveSessionRequest struct {
 //
 // Only available if the Agent supports the `session.status` capability.
 //
-// `session/status` MUST NOT have side effects. The Agent does not load, resume, create,
+// `session/status` MUST NOT have side effects. The Agent does not resume, create,
 // close, or change the session, and does not attach the requesting connection to it.
 // A session the Agent does not know gets `-32002` with the requested `sessionId` in `data`.
 //
@@ -2112,7 +2134,7 @@ type SessionStatusRequest struct {
 type SessionOptionsRequest struct {
 	// The working directory to resolve options for. Must be an absolute path.
 	Cwd AbsolutePath `json:"cwd"`
-	// Additional workspace roots to resolve options for. Each path must be absolute.
+	// Additional workspace roots to resolve options for. Each path MUST be absolute.
 	//
 	// Optional. Omitted and `null` are equivalent to an empty list.
 	AdditionalDirectories []AbsolutePath `json:"additionalDirectories,omitzero"`
@@ -2141,7 +2163,7 @@ type SessionOptionsRequest struct {
 type SetSessionTitleRequest struct {
 	// The ID of the session to retitle.
 	SessionID SessionID `json:"sessionId"`
-	// The new title for the session.
+	// The new plain-text title for the session.
 	//
 	// Required and non-null. Omission and explicit `null` are both invalid. The Agent MAY
 	// normalize the title before storing it, for example by trimming whitespace or
@@ -2164,11 +2186,11 @@ type ResumeSessionRequest struct {
 	// Clients MUST send the session's working directory. Agents MAY reject a different directory
 	// with `-32602`, and MAY normalize paths when comparing.
 	Cwd AbsolutePath `json:"cwd"`
-	// Additional workspace roots to activate for this session. Each path must be absolute.
+	// Additional workspace roots to activate for this session. Each path MUST be absolute.
 	//
 	// When omitted or empty, no additional roots are activated. When non-empty,
 	// this is the complete resulting additional-root list for the resumed
-	// session. It may differ from any previously used or reported list as long as
+	// session. It MAY differ from any previously used or reported list as long as
 	// the request `cwd` matches the session's `cwd`.
 	AdditionalDirectories []AbsolutePath `json:"additionalDirectories,omitzero"`
 	// List of MCP servers to connect to for this session.
@@ -2176,12 +2198,12 @@ type ResumeSessionRequest struct {
 	// The complete set of Client-provided servers. Omitted and `[]` mean none. Agents SHOULD
 	// NOT restore servers from earlier requests.
 	MCPServers []MCPServer `json:"mcpServers,omitzero"`
-	// Inclusive cursor describing where conversation replay should begin.
+	// Inclusive cursor describing where conversation replay begins.
 	//
-	// Optional. Omitted and `null` are equivalent and mean the Agent should resume without
-	// replaying previous conversation history. Replay cursors are inclusive:
+	// Optional. Omitted and `null` are equivalent, and the Agent MUST NOT replay
+	// previous conversation history. Replay cursors are inclusive:
 	// replay includes the position identified by the cursor. Supplying
-	// `{ "type": "start" }` means the Agent should replay all retained
+	// `{ "type": "start" }` means the Agent MUST replay all retained
 	// conversation history before responding.
 	//
 	// Agents MUST reject unsupported cursor types or malformed cursor values
@@ -2190,7 +2212,7 @@ type ResumeSessionRequest struct {
 	ReplayFrom ReplayFrom `json:"replayFrom,omitzero"`
 	// System-level instructions for the resumed session.
 	//
-	// Optional. Omitted and `null` are equivalent. The Agent may then keep a
+	// Optional. Omitted and `null` are equivalent. The Agent MAY then keep a
 	// system prompt it stored with the session or use its default instructions.
 	// Clients MUST only send this when the Agent advertises
 	// `session.systemPrompt`, and SHOULD send the same value they used when the
@@ -2224,7 +2246,8 @@ type ResumeSessionRequest struct {
 // The Agent MUST cancel any ongoing work related to the session as if `session/cancel`
 // was called, then free the resources associated with the session. Unlike `session/cancel`,
 // closing also stops the session's background work. After the close response, the Agent
-// sends no other messages for the session on that connection.
+// sends no notifications or requests for the session on that connection. It still
+// answers `session/prompt` requests that were pending.
 //
 // Closing a session that does not exist or is not active SHOULD succeed, and Clients SHOULD
 // treat a `-32002` response as a successful close.
@@ -2236,7 +2259,7 @@ type ResumeSessionRequest struct {
 //
 // Closing also cancels pending `session/prompt` requests whose messages have not
 // been inserted, including held prompts. If closing prevents a prompt's user message from being inserted, the
-// Agent MUST answer that request with `-32800` (Request Cancelled). If the message
+// Agent MUST answer that request with `-32800` (Request cancelled). If the message
 // has already been inserted, the Agent MUST respond successfully with its
 // `messageId`. Prompt responses need not precede the close response.
 type CloseSessionRequest struct {
@@ -2293,7 +2316,7 @@ type CancelTerminalRequest struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// Request parameters for sending a user prompt to the agent.
+// Request parameters for sending a user prompt to the Agent.
 //
 // Contains the user's message and any additional context.
 //
@@ -2310,26 +2333,31 @@ type PromptRequest struct {
 	//
 	// The Client MUST adapt its interface according to `PromptCapabilities`.
 	//
-	// The client MAY include referenced pieces of context as either
+	// The Client MAY include referenced pieces of context as either
 	// `resource` or `resource_link` content blocks.
 	//
 	// When available, `resource` is preferred
 	// as it avoids extra round-trips and allows the message to include
-	// pieces of context from sources the agent may not have access to.
+	// pieces of context from sources the Agent might not have access to.
 	//
 	// Clients MUST NOT send an empty array. Agents MAY reject one with `-32602` without
 	// inserting it.
 	Prompt []ContentBlock `json:"prompt"`
-	// Identifies this submission, so the Client can send the request again without the
-	// user message being inserted twice.
+	// Identifies one prompt submission within this session.
 	//
 	// Optional. Omitted and `null` are equivalent and mean no key. The Agent then handles
 	// the prompt without duplicate detection.
 	//
 	// The Client generates the key and sends the same key on every attempt for the same
-	// submission. The Agent inserts at most one user message for a key in a session, and
-	// answers a retry with the `messageId` of the message it already inserted. Agents that
-	// advertise `capabilities.session` MUST support the key.
+	// submission. Agents that advertise `capabilities.session` MUST support the key.
+	// A retry of a recorded insertion returns the original `messageId` without inserting
+	// another message.
+	//
+	// The Agent MUST recognize the key for as long as it retains the message, including
+	// across connections and Agent restarts. For a live-only message, it MUST recognize
+	// the key while the session stays active on a connection. A retry with a forgotten
+	// key is a new submission, even immediately after reconnecting. If a duplicate
+	// would matter and the Client cannot rule it out, it SHOULD NOT retry automatically.
 	//
 	// When present, the value is an opaque, case-sensitive string of 1 to 255 characters.
 	// Agents MUST reject any other value with `-32602` (Invalid params) and MUST NOT treat
@@ -2373,7 +2401,8 @@ type MCPError struct {
 	AdditionalProperties map[string]jsontext.Value `json:",embed"`
 }
 
-// CancelSessionNotification is a notification to cancel a session's foreground work and its prompts not yet inserted.
+// Cancels the named session's active foreground work and earlier prompts not yet inserted.
+// It does not cancel later submissions or work in the session's latest `background` list.
 //
 // See protocol docs: [Cancellation]
 //
@@ -2404,9 +2433,9 @@ type MessageMCPNotification struct {
 
 // CancelRequestNotification is a notification to cancel an ongoing request.
 //
-// See protocol docs: [Cancellation]
+// See protocol docs: [Request Cancellation]
 //
-// [Cancellation]: https://agentclientprotocol.com/protocol/v2/draft/cancellation
+// [Request Cancellation]: https://agentclientprotocol.com/protocol/v2/draft/cancellation
 type CancelRequestNotification struct {
 	// The ID of the request to cancel: a request that the sender of this notification issued.
 	// Receivers match it only against requests they received from that sender.
@@ -2429,9 +2458,9 @@ type ProxyRequest struct {
 //
 // A conductor sends `proxy/initialize` instead of `initialize` to every component that has a
 // successor, which tells the component to run as a proxy. The params and the response are
-// the same as for `initialize`. A conductor sends `initialize` to the final agent.
+// the same as for `initialize`. A conductor sends `initialize` to the final Agent.
 //
-// The params carry the protocol version the conductor selected: the client's requested
+// The params carry the protocol version the conductor selected: the Client's requested
 // version, unless the conductor supports only a lower one. Before answering successfully,
 // the proxy MUST forward an `initialize` request to its successor through `proxy/successor`.
 //
@@ -2535,7 +2564,7 @@ type CreateElicitationRequestFormSession struct {
 	RequestedSchema ElicitationSchema `json:"requestedSchema"`
 	// Always "form": MarshalJSONTo writes it whatever the field holds.
 	Mode string `json:"mode"`
-	// A human-readable message describing what input is needed.
+	// A plain-text message explaining to the user what the Agent needs and why.
 	Message string `json:"message"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -2555,7 +2584,7 @@ type CreateElicitationRequestFormRequest struct {
 	RequestedSchema ElicitationSchema `json:"requestedSchema"`
 	// Always "form": MarshalJSONTo writes it whatever the field holds.
 	Mode string `json:"mode"`
-	// A human-readable message describing what input is needed.
+	// A plain-text message explaining to the user what the Agent needs and why.
 	Message string `json:"message"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -2582,7 +2611,7 @@ type CreateElicitationRequestURLSession struct {
 	URL string `json:"url"`
 	// Always "url": MarshalJSONTo writes it whatever the field holds.
 	Mode string `json:"mode"`
-	// A human-readable message describing what input is needed.
+	// A plain-text message explaining to the user what the Agent needs and why.
 	Message string `json:"message"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -2604,7 +2633,7 @@ type CreateElicitationRequestURLRequest struct {
 	URL string `json:"url"`
 	// Always "url": MarshalJSONTo writes it whatever the field holds.
 	Mode string `json:"mode"`
-	// A human-readable message describing what input is needed.
+	// A plain-text message explaining to the user what the Agent needs and why.
 	Message string `json:"message"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
@@ -2631,7 +2660,7 @@ type CreateElicitationRequestCustomSession struct {
 	// extensions. Unknown values that do not begin with `_` are reserved for
 	// future ACP variants.
 	Mode string `json:"mode"`
-	// A human-readable message describing what input is needed.
+	// A plain-text message explaining to the user what the Agent needs and why.
 	Message string `json:"message"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta                 Meta                      `json:"_meta,omitzero"`
@@ -2647,7 +2676,7 @@ type CreateElicitationRequestCustomRequest struct {
 	// extensions. Unknown values that do not begin with `_` are reserved for
 	// future ACP variants.
 	Mode string `json:"mode"`
-	// A human-readable message describing what input is needed.
+	// A plain-text message explaining to the user what the Agent needs and why.
 	Message string `json:"message"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta                 Meta                      `json:"_meta,omitzero"`

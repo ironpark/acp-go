@@ -35,6 +35,7 @@ var zodKinds = map[string]string{
 	"excludeTags": "ExcludeTags", "preserve": "Preserve", "openTags": "OpenTags", "dropMalformedTag": "DropMalformedTag",
 	"min": "Min", "max": "Max", "gte": "Gte", "lte": "Lte", "regex": "Regex", "int": "Int", "wideInt": "WideInt",
 	"nullDefault": "NullDefault", "exactlyOne": "ExactlyOne",
+	"forbidKeys": "ForbidKeys", "reservedTags": "ReservedTags", "allowedTags": "AllowedTags", "companionKey": "CompanionKey",
 	"null": "Null", "string": "String", "boolean": "Boolean", "number": "Number", "literal": "Literal",
 	"url": "URL", "datetime": "DateTime",
 	"array": "Array", "skipArray": "SkipArray", "object": "Object", "record": "Record",

@@ -13,7 +13,7 @@
 | [`open-agent`](./open-agent/) | [OpenRouter](https://openrouter.ai)의 모델이 이끄는 코딩 에이전트: 답변과 추론 스트리밍, 클라이언트를 통해 파일을 읽고 쓰고 클라이언트 터미널에서 명령을 실행하는 도구 호출 루프, ask 모드의 권한 요청, 사용량·비용 보고, `FileStore`로 디스크에 저장되는 세션. 모델 클라이언트는 표준 라이브러리만 사용 | `OPENROUTER_API_KEY=... go run ./examples/open-agent` |
 | [`http-agent`](./http-agent/main.go) | `acphttp.Server`로 한 엔드포인트에서 Streamable HTTP와 WebSocket을 함께 제공하는 에코 에이전트. 연결보다 오래 사는 세션, 선택적 Bearer 토큰, Ctrl-C 시 정상 종료 | `go run ./examples/http-agent [-token secret]` |
 | [`http-client`](./http-client/main.go) | `ConnectAgent`로 `http-agent`에 프롬프트 턴 한 번. Streamable HTTP 또는 `-ws`로 WebSocket, `-reconnect`는 이어서 `session/load`로 세션 재개 | `go run ./examples/http-client [-ws] [-reconnect] [-token secret]` |
-| [`dual-agent`](./dual-agent/) | `router.ProtocolRouter`로 ACP v1과 초안 v2를 한 바이너리에서 제공. v2 프롬프트 수명 주기, 기록을 재생하는 v2 세션 resume 포함. 버전별 에이전트는 각자의 파일에 | `go run ./examples/dual-agent` |
+| [`dual-agent`](./dual-agent/) | `router.ProtocolRouter`로 ACP v1과 프리뷰 v2를 한 바이너리에서 제공. v2 프롬프트 수명 주기, 기록을 재생하는 v2 세션 resume 포함. 버전별 에이전트는 각자의 파일에 | `go run ./examples/dual-agent` |
 | [`dual-client`](./dual-client/) | `router.ClientConnector`: 에이전트가 지원하면 v2, 아니면 v1. v2에서는 세션을 닫고 재생과 함께 다시 resume | `go run ./examples/dual-client [에이전트 명령...]` |
 | [`inprocess`](./inprocess/main.go) | `acp1.Pipe`로 메모리 안에서 연결한, 한 프로세스 속 에이전트와 클라이언트 | `go run ./examples/inprocess` |
 | [`acpmcp/example`](../acpmcp/example/main.go) | **불안정.** MCP-over-ACP: 클라이언트가 제공하는 MCP 서버를 에이전트가 ACP 연결로 호출. [`acpmcp`](../acpmcp/) 모듈 사용 | `cd acpmcp && go run ./example` |

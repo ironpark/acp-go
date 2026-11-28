@@ -28,6 +28,7 @@ var (
 	zodCatchNullishNumber_dd7e4aff     = &zod.Rule{Kind: zod.KindCatch, Inner: zodNullishNumber_b3313da2}
 	zodCatchNullishRecord_e9d5f1a4     = &zod.Rule{Kind: zod.KindCatch, Inner: zodNullishRecordUnknown_94861910}
 	zodCatchNullishRef_1f13ad50        = &zod.Rule{Kind: zod.KindCatch, Inner: zodNullishRef_a3459448}
+	zodCatchNullishRef_1fdd8a5d        = &zod.Rule{Kind: zod.KindCatch, Inner: zodNullishRef_74ebbb76}
 	zodCatchNullishRef_326d74f4        = &zod.Rule{Kind: zod.KindCatch, Inner: zodNullishRef_f5525097}
 	zodCatchNullishRef_5befc08c        = &zod.Rule{Kind: zod.KindCatch, Inner: zodNullishRef_ce9d4eb5}
 	zodCatchNullishRef_b88e7e9a        = &zod.Rule{Kind: zod.KindCatch, Inner: zodNullishRef_950abdc8}
@@ -284,6 +285,7 @@ var (
 	zodNullishNumber_b3313da2          = &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindNumber}}
 	zodNullishRecordUnknown_94861910   = &zod.Rule{Kind: zod.KindNullish, Inner: zodRecordUnknown_2330b53d}
 	zodNullishRef_5fb7722e             = &zod.Rule{Kind: zod.KindNullish, Inner: zodRefSessionModeState}
+	zodNullishRef_74ebbb76             = &zod.Rule{Kind: zod.KindNullish, Inner: zodRefToolCallId}
 	zodNullishRef_950abdc8             = &zod.Rule{Kind: zod.KindNullish, Inner: zodRefUsage}
 	zodNullishRef_a3459448             = &zod.Rule{Kind: zod.KindNullish, Inner: zodRefAnnotations}
 	zodNullishRef_ce9d4eb5             = &zod.Rule{Kind: zod.KindNullish, Inner: zodRefMessageId}
@@ -315,13 +317,6 @@ var (
 	zodObject_1e739c23 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "type", Schema: zodLiteral_db852327}}}
 	zodObject_224974ec = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "sessionId", Schema: zodRefSessionId},
-		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
-	}}
-	zodObject_23bf1c2c = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
-		{Name: "serverId", Schema: zodRefMcpServerAcpId},
-		{Name: "requestId", Schema: zodRefMcpRequestId},
-		{Name: "method", Schema: &zod.Rule{Kind: zod.KindString}},
-		{Name: "params", Schema: zodNullishRecordUnknown_94861910},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}}
 	zodObject_24131cbf = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
@@ -513,6 +508,7 @@ var (
 	zodRefUsageUpdate                     = &zod.Rule{Kind: zod.KindRef, Ref: "zUsageUpdate"}
 	zodRequiredCatchSkipArrayRef_7d2d0497 = &zod.Rule{Kind: zod.KindRequiredCatch, Inner: zodSkipArrayRef_6b618e0b, Value: jsontext.Value(`[]`)}
 	zodRequiredCatchSkipArrayRef_c0f9914f = &zod.Rule{Kind: zod.KindRequiredCatch, Inner: zodSkipArrayRef_e7dac6bd, Value: jsontext.Value(`[]`)}
+	zodReservedTagsObject_41e8daf0        = &zod.Rule{Kind: zod.KindReservedTags, Inner: zodObject_a446827c, Tag: "type", Tags: []string{"boolean"}}
 	zodSkipArrayRef_3b474242              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefToolCallLocation}
 	zodSkipArrayRef_45e04498              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefAuthAccount}
 	zodSkipArrayRef_6b618e0b              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefPlanEntry}
@@ -520,13 +516,13 @@ var (
 	zodSkipArrayRef_e7dac6bd              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefSessionConfigOption}
 	zodSkipArrayRef_fb668b22              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefContentBlock}
 	zodSkipArrayString_77562b8a           = &zod.Rule{Kind: zod.KindSkipArray, Inner: &zod.Rule{Kind: zod.KindString}}
-	zodUnion_678dfa06                     = &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
+	zodUnion_196807cd                     = &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
+		zodObject_5791bde8,
+		zodReservedTagsObject_41e8daf0,
+	}}
+	zodUnion_678dfa06 = &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
 		zodRefElicitationSessionScope,
 		zodRefElicitationRequestScope,
-	}}
-	zodUnion_af6f4afc = &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
-		zodObject_5791bde8,
-		zodObject_a446827c,
 	}}
 )
 
@@ -969,7 +965,7 @@ var zodSchemas = zod.Link(zod.Registry{
 	"zElicitationSchemaType": &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"object"`)},
 	"zElicitationSessionScope": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "sessionId", Schema: zodRefSessionId},
-		{Name: "toolCallId", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: zodRefToolCallId}}},
+		{Name: "toolCallId", Schema: zodCatchNullishRef_1fdd8a5d},
 	}},
 	"zElicitationUrlCapabilities": zodObject_d1186e2e,
 	"zElicitationUrlMode": &zod.Rule{Kind: zod.KindIntersection, Members: []*zod.Rule{
@@ -1066,7 +1062,7 @@ var zodSchemas = zod.Link(zod.Registry{
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
 	"zInitialSessionConfigOption": &zod.Rule{Kind: zod.KindIntersection, Members: []*zod.Rule{
-		zodUnion_af6f4afc,
+		zodUnion_196807cd,
 		&zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 			{Name: "configId", Schema: zodRefSessionConfigId},
 			{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
@@ -1150,7 +1146,7 @@ var zodSchemas = zod.Link(zod.Registry{
 		zodIntersection_1170964a,
 		zodIntersection_14e328e0,
 		zodIntersection_f2fb05fd,
-		&zod.Rule{Kind: zod.KindRef, Ref: "zMcpServerStdio"},
+		&zod.Rule{Kind: zod.KindAllowedTags, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zMcpServerStdio"}, Tag: "type", Tags: []string{"stdio"}},
 	}},
 	"zMcpServerAcp": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "name", Schema: &zod.Rule{Kind: zod.KindString}},
@@ -1167,9 +1163,23 @@ var zodSchemas = zod.Link(zod.Registry{
 		{Name: "env", Schema: zodNullDefaultArrayRef_626f7296},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
-	"zMessageId":              &zod.Rule{Kind: zod.KindString},
-	"zMessageMcpNotification": zodObject_23bf1c2c,
-	"zMessageMcpRequest":      zodObject_23bf1c2c,
+	"zMessageId": &zod.Rule{Kind: zod.KindString},
+	"zMessageMcpNotification": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "serverId", Schema: zodRefMcpServerAcpId},
+		{Name: "requestId", Schema: zodRefMcpRequestId},
+		{Name: "method", Schema: &zod.Rule{Kind: zod.KindString}},
+		{Name: "params", Schema: zodNullishRecordUnknown_94861910},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
+	}},
+	"zMessageMcpRequest": &zod.Rule{Kind: zod.KindCompanionKey, Inner: &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "serverId", Schema: zodRefMcpServerAcpId},
+		{Name: "requestId", Schema: zodRefMcpRequestId},
+		{Name: "method", Schema: &zod.Rule{Kind: zod.KindString}},
+		{Name: "params", Schema: zodNullishRecordUnknown_94861910},
+		{Name: "sessionId", Schema: zodNullishRef_f87da672},
+		{Name: "toolCallId", Schema: zodCatchNullishRef_1fdd8a5d},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
+	}}, Tag: "toolCallId", Tags: []string{"sessionId"}},
 	"zMessageMcpResponse": &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
 		&zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 			{Name: "result", Schema: &zod.Rule{Kind: zod.KindUnknown}},
@@ -1620,7 +1630,7 @@ var zodSchemas = zod.Link(zod.Registry{
 	}},
 	"zSetProviderResponse": zodObject_d1186e2e,
 	"zSetSessionConfigOptionRequest": &zod.Rule{Kind: zod.KindIntersection, Members: []*zod.Rule{
-		zodUnion_af6f4afc,
+		zodUnion_196807cd,
 		&zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 			{Name: "sessionId", Schema: zodRefSessionId},
 			{Name: "configId", Schema: zodRefSessionConfigId},

@@ -959,6 +959,24 @@ func (x *MCPCapabilities) GetACP() bool {
 	return zero
 }
 
+// GetSessionID returns the value of SessionID, or the zero value if x or SessionID is nil.
+func (x *MessageMCPRequest) GetSessionID() SessionID {
+	if x != nil && x.SessionID != nil {
+		return *x.SessionID
+	}
+	var zero SessionID
+	return zero
+}
+
+// GetToolCallID returns the value of ToolCallID, or the zero value if x or ToolCallID is nil.
+func (x *MessageMCPRequest) GetToolCallID() ToolCallID {
+	if x != nil && x.ToolCallID != nil {
+		return *x.ToolCallID
+	}
+	var zero ToolCallID
+	return zero
+}
+
 // GetSystemPrompt returns SystemPrompt, or nil if x is nil.
 func (x *NewSessionRequest) GetSystemPrompt() *SystemPrompt {
 	if x == nil {

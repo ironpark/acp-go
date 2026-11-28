@@ -119,7 +119,7 @@ func (l *link) Read(ctx context.Context) (jsonrpc.Message, error) {
 	}
 }
 
-func (l *link) Write(_ context.Context, msg jsonrpc.Message) error {
+func (l *link) Write(callCtx context.Context, msg jsonrpc.Message) error {
 	if l.ctx.Err() != nil {
 		return mcp.ErrConnectionClosed
 	}
@@ -139,6 +139,12 @@ func (l *link) Write(_ context.Context, msg jsonrpc.Message) error {
 		return err
 	}
 	m := message{serverID: l.serverID, requestID: l.prefix + fmt.Sprint(request.ID.Raw()), method: request.Method, params: params}
+	// The context is the one the request was made with, so it carries the
+	// attribution the caller gave that request.
+	m.attribution, _ = callCtx.Value(attributionKey{}).(Attribution)
+	if m.attribution.ToolCallID != "" && m.attribution.SessionID == "" {
+		return errToolCallWithoutSession
+	}
 	ctx, cancel := context.WithCancel(l.ctx)
 	d := l.dialer
 	d.mu.Lock()
