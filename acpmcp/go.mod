@@ -3,7 +3,7 @@ module github.com/ironpark/acp-go/acpmcp
 go 1.27.0
 
 require (
-	github.com/ironpark/acp-go v0.1.0
+	github.com/ironpark/acp-go v0.8.0
 	github.com/modelcontextprotocol/go-sdk v1.8.0
 )
 

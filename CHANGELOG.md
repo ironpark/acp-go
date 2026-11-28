@@ -6,6 +6,12 @@ All notable changes to this module are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `acpmcp` requires `github.com/ironpark/acp-go v0.8.0` and is tagged `acpmcp/v0.2.0`, carrying the
+  attribution (`WithAttribution`, `AttributionFrom`) and admission (`WithAdmit`) APIs listed under
+  0.8.0.
+
 ## [0.8.0] - 2026-11-29
 
 ### Schema
