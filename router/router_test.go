@@ -119,9 +119,10 @@ func (p *peer) receive() map[string]jsontext.Value {
 	}
 }
 
-// closedWithoutOutput reports whether the agent side hung up without writing.
-func (p *peer) closedWithoutOutput() bool {
+// hangUp closes the client's side and checks that Serve returns cleanly.
+func (p *peer) hangUp() {
 	p.t.Helper()
+	_ = p.out.Close()
 	select {
 	case err := <-p.served:
 		if err != nil {
@@ -130,9 +131,6 @@ func (p *peer) closedWithoutOutput() bool {
 	case <-time.After(2 * time.Second):
 		p.t.Fatal("Serve did not return")
 	}
-	_ = p.out.Close()
-	_, err := p.in.ReadByte()
-	return err == io.EOF
 }
 
 func errorOf(t *testing.T, msg map[string]jsontext.Value) (int64, string) {
@@ -284,8 +282,10 @@ func TestUnsupportedVersionIsRejected(t *testing.T) {
 	if err := json.Unmarshal(msg["error"], &e); err != nil || e.Data.Requested != 1 || len(e.Data.Supported) != 1 || e.Data.Supported[0] != 2 {
 		t.Errorf("error data = %+v (%v), want requested 1, supported [2]", e.Data, err)
 	}
-	if !p.closedWithoutOutput() {
-		t.Error("connection stayed open after rejection")
+	// The connection stays open for another initialize.
+	p.send(`{"jsonrpc":"2.0","id":8,"method":"initialize","params":{"protocolVersion":2,"info":{"name":"c","version":"0"}}}`)
+	if got := string(p.receive()["result"]); !strings.Contains(got, `"protocolVersion":2`) {
+		t.Errorf("result after rejection = %s", got)
 	}
 }
 
@@ -316,18 +316,29 @@ func TestFirstRequestMustBeInitialize(t *testing.T) {
 	if code, text := errorOf(t, msg); code != int64(acp.ErrorCodeInvalidRequest) || !strings.Contains(text, "must be initialize") {
 		t.Errorf("error = %d %q", code, text)
 	}
-	if !p.closedWithoutOutput() {
-		t.Error("connection stayed open after rejection")
+	p.send(`{"jsonrpc":"2.0","id":2,"method":"initialize","params":{"protocolVersion":1}}`)
+	if got := string(p.receive()["result"]); !strings.Contains(got, `"protocolVersion":1`) {
+		t.Errorf("result after rejection = %s", got)
 	}
 }
 
-func TestFirstNotificationClosesSilently(t *testing.T) {
+func TestNotificationsBeforeInitializeAreIgnored(t *testing.T) {
 	r, _, _ := both()
 	p := serve(t, r)
 	p.send(`{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"s"}}`)
-	if !p.closedWithoutOutput() {
-		t.Error("expected the router to hang up without writing")
+	p.send(`{"jsonrpc":"2.0","id":"r","result":{}}`)
+	p.send(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1}}`)
+	msg := p.receive()
+	if string(msg["id"]) != "1" || !strings.Contains(string(msg["result"]), `"protocolVersion":1`) {
+		t.Errorf("first output = %v, want the initialize response", msg)
 	}
+}
+
+func TestHangUpBeforeInitialize(t *testing.T) {
+	r, _, _ := both()
+	p := serve(t, r)
+	p.send(`{"jsonrpc":"2.0","method":"session/cancel","params":{"sessionId":"s"}}`)
+	p.hangUp()
 }
 
 func TestBatchIsRejected(t *testing.T) {

@@ -45,6 +45,29 @@ All notable changes to this module are recorded here. The format follows
 - `acphttp` routes `session/rewind` and the v2 `tool_call/cancel` and `terminal/cancel` on the
   session: their POSTs carry `Acp-Session-Id` and their replies use the session stream, so the
   `session_rewound` update stays ahead of the rewind response.
+- **`router` negotiates a repeated `initialize` across its versions**, as upstream (#388). A
+  client that asked for v3, got v2 and then asked for v1 got `-32022` with `supported: [2]` from
+  the v2 agent although v1 was configured. Until the client sends another request after an
+  `initialize` succeeds, each repeat is routed like the first: a repeat for the other version goes
+  to a new connection to that agent, which replaces the previous one only if it accepts. A repeat
+  the router or the new agent rejects leaves the previous initialization in effect, and a router
+  serving both versions lists `supported: [1, 2]`. A repeat sent before the previous response, or
+  after another request, goes unchanged to the agent in use.
+- `acp2` checks an `initialize`'s `protocolVersion` before validating its params, as upstream: a
+  v1-shaped request, which has no v2 `info`, gets `-32022` instead of `-32602`.
+- **`acphttp` orders client POSTs per session instead of per connection**, as upstream (#379).
+  `ClientTransport` POSTed every message in turn, so a slow POST held back every session. Messages
+  for one session, and those of no session, are still sent one at a time in write order, but
+  different sessions no longer wait for each other, and a `$/cancel_request` stays behind the
+  request it cancels. Apart from the first `initialize`, `WriteMessage` returns once the message is
+  queued. A request refused with an HTTP error now gets a JSON-RPC error reply (`-32603`, with
+  `{status, body}` as data) instead of ending the connection; 401, 403, 404 and 410, network errors
+  and a failed notification or response still end it, and `ReadMessage` reports the failure.
+  `Close` sends the queued notifications and responses first, for up to 10 seconds, drops queued
+  requests, and returns an error if something was not delivered.
+- `acphttp` carries a repeated `initialize`: the client POSTs it on the connection instead of
+  failing, and the server sends its reply on the connection stream even when it reuses the first
+  request's id.
 
 ### Breaking changes
 
@@ -60,6 +83,11 @@ All notable changes to this module are recorded here. The format follows
 
 ### Changed
 
+- `router`: a message the router rejects before initialization (a request other than
+  `initialize`, a batch, an `initialize` with bad params or an unsupported version) no longer
+  closes the connection, and notifications and responses before it are ignored instead of hanging
+  up, as upstream: the client may send `initialize` again. `Serve` returns once the client hangs
+  up.
 - `acpmcp` requires `github.com/ironpark/acp-go v0.8.0` and is tagged `acpmcp/v0.2.0`, carrying the
   attribution (`WithAttribution`, `AttributionFrom`) and admission (`WithAdmit`) APIs listed under
   0.8.0.

@@ -23,8 +23,23 @@ import (
 // the stream (as with 401), or about 15 seconds of tries fail. Messages the
 // server sent into a dropped stream may be lost: ACP v1 has no replay.
 //
-// Close deletes the connection on the server. A connection never closes its
-// transport, so the caller does, after the connection stops.
+// Messages for one session, and messages that belong to no session, are
+// POSTed one at a time in the order they were written. Different sessions do
+// not wait for each other, so a slow POST holds back only its own session.
+// There is no order between sessions, or between a session and the messages
+// of no session, except that a $/cancel_request is never sent ahead of the
+// request it cancels.
+//
+// A request the server refuses with an HTTP error gets a JSON-RPC error reply
+// (-32603, with the status and body as data), and the transport carries on.
+// 401, 403, 404 and 410 instead mean the connection is unusable or gone, and
+// end the transport, as do network errors and a failed POST of a
+// notification or response: ReadMessage then returns the error, and so do
+// later writes. A request failed this way may still have been processed.
+//
+// Close sends the notifications and responses still queued, then deletes the
+// connection on the server. A connection never closes its transport, so the
+// caller does, after the connection stops.
 type ClientTransport struct {
 	url string
 	clientConfig
@@ -38,10 +53,28 @@ type ClientTransport struct {
 	streamEnded chan struct{} // closed once the connection stream stops
 	readErr     error         // why it stopped: io.EOF, or a read error
 
+	// postCtx ends every POST once the transport stops or fails;
+	// requestCtx ends the POSTs of requests once closing starts.
+	postCtx        context.Context
+	stopPosts      context.CancelFunc
+	requestCtx     context.Context
+	cancelRequests context.CancelFunc
+	posts          sync.WaitGroup // lane goroutines
+	failed         chan struct{}  // closed when a delivery failure ends the transport
+
 	mu           sync.Mutex
 	connectionID string
 	sessions     map[string]bool   // sessions whose stream is open
 	pendingLoads map[string]string // session/load or resume request id -> session
+
+	lanes            map[string]*postLane // by session; "" holds messages of no session
+	requestLanes     map[string]string    // id of a request queued or being POSTed -> its lane
+	responseSessions map[string]string    // id of an agent request -> the session it named
+	idle             chan struct{}        // closed when the last lane empties, if Close waits
+	closing          bool                 // Close started: requests are refused or dropped
+	stopped          bool                 // Close finished draining: nothing more is sent
+	failure          error                // the delivery failure that ended the transport
+	discarded        bool                 // a notification or response was not delivered
 }
 
 // ClientOption configures [NewClientTransport] and
@@ -114,16 +147,26 @@ func WithHeader(key, value string) ClientOption {
 // as "https://agent.example.com/acp".
 func NewClientTransport(url string, opts ...ClientOption) *ClientTransport {
 	ctx, cancel := context.WithCancel(context.Background())
+	postCtx, stopPosts := context.WithCancel(context.Background())
+	requestCtx, cancelRequests := context.WithCancel(postCtx)
 	return &ClientTransport{
-		url:          url,
-		clientConfig: newClientConfig(opts),
-		inbox:        make(chan jsontext.Value, streamBuffer),
-		done:         make(chan struct{}),
-		streamCtx:    ctx,
-		stopStreams:  cancel,
-		streamEnded:  make(chan struct{}),
-		sessions:     map[string]bool{},
-		pendingLoads: map[string]string{},
+		url:              url,
+		clientConfig:     newClientConfig(opts),
+		inbox:            make(chan jsontext.Value, streamBuffer),
+		done:             make(chan struct{}),
+		streamCtx:        ctx,
+		stopStreams:      cancel,
+		streamEnded:      make(chan struct{}),
+		postCtx:          postCtx,
+		stopPosts:        stopPosts,
+		requestCtx:       requestCtx,
+		cancelRequests:   cancelRequests,
+		failed:           make(chan struct{}),
+		sessions:         map[string]bool{},
+		pendingLoads:     map[string]string{},
+		lanes:            map[string]*postLane{},
+		requestLanes:     map[string]string{},
+		responseSessions: map[string]string{},
 	}
 }
 
@@ -131,6 +174,7 @@ func NewClientTransport(url string, opts ...ClientOption) *ClientTransport {
 // stream ends, it returns the messages already received and then io.EOF, or
 // the error that ended the stream, so the connection stops instead of waiting
 // for replies that cannot arrive. A session stream ending is not an error.
+// A delivery failure that ends the transport is reported the same way.
 func (t *ClientTransport) ReadMessage(ctx context.Context) (jsontext.Value, error) {
 	select {
 	case msg := <-t.inbox:
@@ -139,6 +183,15 @@ func (t *ClientTransport) ReadMessage(ctx context.Context) (jsontext.Value, erro
 		return nil, ctx.Err()
 	case <-t.done:
 		return nil, io.EOF
+	case <-t.failed:
+		select {
+		case msg := <-t.inbox:
+			return msg, nil
+		default:
+			t.mu.Lock()
+			defer t.mu.Unlock()
+			return nil, t.failure
+		}
 	case <-t.streamEnded:
 		select {
 		case msg := <-t.inbox:
@@ -151,7 +204,12 @@ func (t *ClientTransport) ReadMessage(ctx context.Context) (jsontext.Value, erro
 	}
 }
 
-// WriteMessage posts one message to the agent.
+// WriteMessage sends one message to the agent.
+//
+// The first initialize is POSTed before WriteMessage returns, since its reply
+// carries the connection id. Every other message is queued and WriteMessage
+// returns at once; see [ClientTransport] for the order they are sent in and
+// how a failure is reported.
 func (t *ClientTransport) WriteMessage(ctx context.Context, data jsontext.Value) error {
 	select {
 	case <-t.done:
@@ -162,47 +220,22 @@ func (t *ClientTransport) WriteMessage(ctx context.Context, data jsontext.Value)
 	if err != nil {
 		return err
 	}
-	// Close aborts a POST in flight: a connection flushing on its way out
-	// writes without cancellation, and would otherwise wait on the server.
-	ctx, cancel := context.WithCancel(ctx)
-	defer cancel()
-	defer context.AfterFunc(t.streamCtx, cancel)()
 	if e.Method == initializeMethod && e.isRequest() {
 		t.mu.Lock()
 		initialized := t.connectionID != ""
 		t.mu.Unlock()
-		if initialized {
-			return errors.New("acp: initialize already sent on this transport")
+		// A repeated initialize, such as a fallback to another protocol
+		// version, is an ordinary message on the connection; its reply
+		// comes on the connection stream.
+		if !initialized {
+			// Close aborts it.
+			ctx, cancel := context.WithCancel(ctx)
+			defer cancel()
+			defer context.AfterFunc(t.streamCtx, cancel)()
+			return t.initialize(ctx, data)
 		}
-		return t.initialize(ctx, data)
 	}
-
-	t.mu.Lock()
-	connectionID := t.connectionID
-	session := e.paramsSession()
-	loading := e.isRequest() && reattachMethods[e.Method] && session != ""
-	if loading {
-		t.pendingLoads[e.idKey()] = session
-	}
-	t.mu.Unlock()
-	if connectionID == "" {
-		return fmt.Errorf("acp: %s sent before initialize", e.Method)
-	}
-
-	header := http.Header{ConnectionIDHeader: {connectionID}}
-	if sessionScopedMethods[e.Method] && session != "" {
-		header.Set(SessionIDHeader, session)
-	}
-	resp, err := t.post(ctx, data, header)
-	if err == nil {
-		err = t.accepted(resp)
-	}
-	if err != nil && loading {
-		t.mu.Lock()
-		delete(t.pendingLoads, e.idKey())
-		t.mu.Unlock()
-	}
-	return err
+	return t.enqueue(data.Clone(), e)
 }
 
 // initialize posts the initialize request, whose reply comes back in the
@@ -421,6 +454,10 @@ func (t *ClientTransport) receive(msg jsontext.Value) {
 			}
 		}
 		session := e.paramsSession()
+		if e.isRequest() && session != "" {
+			// The client's response goes in that session's lane.
+			t.responseSessions[e.idKey()] = session
+		}
 		if session == "" {
 			session = e.resultSession()
 		}
@@ -449,14 +486,23 @@ func (t *ClientTransport) loading(session string) bool {
 	return false
 }
 
-// Close stops the streams and deletes the connection on the server.
+// Close sends the notifications and responses still queued, waiting up to 10
+// seconds for them, then stops the streams and deletes the connection on the
+// server. Requests still queued or being POSTed are dropped, since their
+// replies could no longer arrive, and writing a request once Close has
+// started fails. Close reports an error if a notification or response was not
+// delivered, because of the timeout or an earlier failure.
 func (t *ClientTransport) Close() error {
+	var err error
 	t.closeOnce.Do(func() {
+		err = t.drain()
 		close(t.done)
 		t.stopStreams()
 		t.mu.Lock()
+		t.stopped = true
 		connectionID := t.connectionID
 		t.mu.Unlock()
+		t.stopPosts()
 		if connectionID != "" {
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
@@ -468,6 +514,7 @@ func (t *ClientTransport) Close() error {
 			}
 		}
 		t.streams.Wait()
+		t.posts.Wait()
 	})
-	return nil
+	return err
 }

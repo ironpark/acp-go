@@ -17,7 +17,8 @@ import (
 //
 //   - POST sends a client message. The initialize request is answered in the
 //     response body with an Acp-Connection-Id header; every other POST gets
-//     202 Accepted and its reply arrives on an SSE stream.
+//     202 Accepted and its reply arrives on an SSE stream. That includes a
+//     repeated initialize, which carries the connection id.
 //   - GET with Acp-Connection-Id opens the connection-scoped SSE stream; adding
 //     Acp-Session-Id opens that session's stream. Session updates, requests to
 //     the client and replies to session-scoped requests use the session

@@ -4,11 +4,13 @@ import (
 	"cmp"
 	"context"
 	"encoding/json/jsontext"
+	"encoding/json/v2"
 	"sync/atomic"
 
 	acp "github.com/ironpark/acp-go"
 	"github.com/ironpark/acp-go/internal/acpconn"
 	"github.com/ironpark/acp-go/internal/jsonrpc"
+	schema "github.com/ironpark/acp-go/schema/v2"
 )
 
 // AgentSideConnection is the agent's view of an ACP v2 connection. It serves
@@ -44,6 +46,18 @@ func agentConnFrom(ctx context.Context) (*AgentSideConnection, bool) {
 
 // serveRequest dispatches a request with the connection in its context.
 func (c *AgentSideConnection) serveRequest(ctx context.Context, method string, params jsontext.Value) (any, error) {
+	if method == schema.AgentMethodsInitialize {
+		// A request for a lower version is written for that version's
+		// schema, so its version is checked before its params are validated:
+		// a v1 initialize gets an unsupported-protocol-version error, not
+		// invalid params.
+		var version struct {
+			ProtocolVersion *schema.ProtocolVersion `json:"protocolVersion"`
+		}
+		if json.Unmarshal(params, &version) == nil && version.ProtocolVersion != nil && *version.ProtocolVersion < ProtocolVersion {
+			return nil, acp.UnsupportedProtocolVersion(uint16(*version.ProtocolVersion), uint16(ProtocolVersion))
+		}
+	}
 	return c.handleRequest(context.WithValue(ctx, agentConnKey{}, c), method, params)
 }
 

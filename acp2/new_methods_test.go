@@ -235,6 +235,23 @@ func TestInitializeBelowV2IsUnsupported(t *testing.T) {
 	}
 }
 
+// TestV1InitializeIsUnsupported checks that a v1-shaped initialize, which has
+// no v2 info, gets -32022 rather than invalid params, so a v1 client learns it
+// should look elsewhere.
+func TestV1InitializeIsUnsupported(t *testing.T) {
+	ctx := testContext(t)
+	_, conn, _ := connectExtras(t, &acp2test.Client{})
+	_, err := conn.ExtMethod(ctx, "initialize", map[string]any{
+		"protocolVersion":    1,
+		"clientInfo":         map[string]any{"name": "c", "version": "0"},
+		"clientCapabilities": map[string]any{"fs": map[string]any{"readTextFile": true}},
+	})
+	supported, ok := acp.SupportedProtocolVersions(err)
+	if !ok || len(supported) != 1 || supported[0] != 2 {
+		t.Fatalf("got %v (supported %v), want -32022 listing [2]", err, supported)
+	}
+}
+
 // waitFor polls cond until it holds or ctx ends.
 func waitFor(t *testing.T, ctx context.Context, cond func() bool) {
 	t.Helper()
