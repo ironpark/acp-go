@@ -41,10 +41,6 @@ type hosted struct {
 // sets another, as upstream.
 const defaultMaxActiveRequests = 64
 
-// codeOverloaded is acp.ErrorCodeOverloaded, spelled out because this module
-// builds against a root release that predates it.
-const codeOverloaded = -32004
-
 func newHost(notify func(context.Context, message) error) *host {
 	return &host{notify: notify, servers: map[string]*hosted{}, active: map[[2]string]bool{}}
 }
@@ -75,7 +71,7 @@ func (h *host) claim(m message) (*hosted, func(), error) {
 		return nil, nil, acp.InvalidParams(fmt.Sprintf("mcp request %q is already active for server %s", m.requestID, m.serverID))
 	case server.active >= server.maxActive:
 		return nil, nil, &acp.RequestError{
-			Code:    codeOverloaded,
+			Code:    acp.ErrorCodeOverloaded,
 			Message: "MCP-over-ACP active request limit exceeded",
 			Data:    map[string]string{"serverId": m.serverID},
 		}

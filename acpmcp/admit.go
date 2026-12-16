@@ -76,8 +76,8 @@ func (e *SessionError) Error() string { return e.Message }
 type ServerOption func(*hosted)
 
 // WithMaxActiveRequests limits how many requests to the server run at once;
-// the default is 64. A request over the limit fails with -32004
-// (acp.ErrorCodeOverloaded) before the admission check, and a later attempt
+// the default is 64. A request over the limit fails with
+// [acp.ErrorCodeOverloaded] before the admission check, and a later attempt
 // can succeed. A request counts from the binding's checks until its response,
 // including while its admission check runs. It panics if n is below 1.
 func WithMaxActiveRequests(n int) ServerOption {

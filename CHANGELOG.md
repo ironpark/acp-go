@@ -6,6 +6,12 @@ All notable changes to this module are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `acpmcp` requires `github.com/ironpark/acp-go v0.9.0` and is tagged `acpmcp/v0.3.0`, carrying
+  `WithMaxActiveRequests` and the ACP error codes listed under 0.9.0. It names
+  `acp.ErrorCodeOverloaded` instead of spelling `-32004` out.
+
 ## [0.9.0] - 2026-12-17
 
 ### Schema

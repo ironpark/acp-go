@@ -516,7 +516,7 @@ func TestMaxActiveRequests(t *testing.T) {
 	go func() { held <- call("a", "hold") }()
 	<-started
 	err := call("b", "quick")
-	if !acp.IsCode(err, -32004) {
+	if !acp.IsCode(err, acp.ErrorCodeOverloaded) {
 		t.Fatalf("request over the limit: %v, want -32004", err)
 	}
 	if reqErr, ok := errors.AsType[*acp.RequestError](err); !ok || !strings.Contains(string(mustJSON(t, reqErr.Data)), string(entry.ServerID)) {
