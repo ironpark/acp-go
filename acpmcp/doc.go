@@ -18,7 +18,9 @@
 // the client's server reads them with [AttributionFrom]. They are for display
 // and routing, and grant no permission. A server that needs a session, or
 // accepts only some, is registered with [WithAdmit]: its check runs before
-// the server sees a request, and rejects one with the outer -32602.
+// the server sees a request, and rejects one with the outer -32602. A server
+// runs at most 64 requests at once unless [WithMaxActiveRequests] sets
+// another limit; a request over it gets -32004 (Overloaded).
 //
 // The client side is a Host: it registers *mcp.Server values and lists them in
 // session/new with the "acp" transport, and serves each request on a session

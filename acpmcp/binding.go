@@ -21,8 +21,9 @@ const protocolVersion = "2026-07-28"
 //   - [acp.ErrorCodeInvalidParams]: a malformed envelope, a requestId already
 //     in use, or a session the server's admit check rejects or needs.
 //   - [acp.ErrorCodeResourceNotFound]: a serverId that names no registered server.
-//   - [acp.ErrorCodeOverloaded]: a capacity limit was reached and a later
-//     attempt can succeed. This package sets no limits of its own yet.
+//   - [acp.ErrorCodeOverloaded]: the server has as many requests running as
+//     [WithMaxActiveRequests] allows, 64 unless set; a later attempt can
+//     succeed.
 //   - [acp.ErrorCodeInternalError]: the server ended without an MCP outcome,
 //     or its admit check failed.
 //

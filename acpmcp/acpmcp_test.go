@@ -5,6 +5,7 @@ import (
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -474,4 +475,67 @@ func TestKeepAliveServer(t *testing.T) {
 	if err != nil || result.IsError {
 		t.Fatalf("CallTool: %+v %v", result, err)
 	}
+}
+
+// TestMaxActiveRequests checks that a server over its limit refuses a request
+// with -32004 until a running one ends.
+func TestMaxActiveRequests(t *testing.T) {
+	var agentConn *acp1.AgentSideConnection
+	var client *v1Client
+	acp1.Pipe(t.Context(),
+		func(c *acp1.AgentSideConnection) acp1.Agent { agentConn = c; return &v1Agent{acpmcp.NewDialerV1(c)} },
+		func(c *acp1.ClientSideConnection) acp1.Client {
+			client = &v1Client{HostV1: acpmcp.NewHostV1(c)}
+			return client
+		})
+
+	started, release := make(chan struct{}, 1), make(chan struct{})
+	server := mcp.NewServer(&mcp.Implementation{Name: "tools", Version: "1.0.0"}, nil)
+	server.AddTool(&mcp.Tool{Name: "hold", InputSchema: map[string]any{"type": "object"}},
+		func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			started <- struct{}{}
+			<-release
+			return &mcp.CallToolResult{}, nil
+		})
+	server.AddTool(&mcp.Tool{Name: "quick", InputSchema: map[string]any{"type": "object"}},
+		func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+			return &mcp.CallToolResult{}, nil
+		})
+	entry, _ := client.Add("tools", server, acpmcp.WithMaxActiveRequests(1)).As[acp1.MCPServerACP]()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	call := func(requestID, tool string) error {
+		_, err := agentConn.MessageMCP(ctx, &acp1.MessageMCPRequest{
+			ServerID: entry.ServerID, RequestID: acp1.MCPRequestID(requestID), Method: "tools/call",
+			Params: toolCall(tool),
+		})
+		return err
+	}
+
+	held := make(chan error, 1)
+	go func() { held <- call("a", "hold") }()
+	<-started
+	err := call("b", "quick")
+	if !acp.IsCode(err, -32004) {
+		t.Fatalf("request over the limit: %v, want -32004", err)
+	}
+	if reqErr, ok := errors.AsType[*acp.RequestError](err); !ok || !strings.Contains(string(mustJSON(t, reqErr.Data)), string(entry.ServerID)) {
+		t.Errorf("error data = %+v, want the serverId", err)
+	}
+	close(release)
+	if err := <-held; err != nil {
+		t.Fatalf("held request: %v", err)
+	}
+	if err := call("c", "quick"); err != nil {
+		t.Fatalf("request after the running one ended: %v", err)
+	}
+}
+
+func mustJSON(t *testing.T, v any) []byte {
+	t.Helper()
+	data, err := jsonv2.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return data
 }

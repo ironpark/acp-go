@@ -116,6 +116,10 @@ host.Add("project-tools", server, acpmcp.WithAdmit(func(ctx context.Context, r *
 A rejected request does not reach the server, and the agent gets the outer `-32602` with the
 reason. Decide there rather than in a tool: the MCP SDK turns a tool's error into a tool result.
 
+A server runs at most 64 requests at once; `acpmcp.WithMaxActiveRequests(n)` sets another limit.
+A request over it gets the outer `-32004` (Overloaded) without reaching the admission check, and
+can be tried again later.
+
 ## Example
 
 [`example`](./example/main.go) runs an agent and a client in one process: the client

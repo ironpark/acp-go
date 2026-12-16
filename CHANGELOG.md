@@ -39,6 +39,8 @@ All notable changes to this module are recorded here. The format follows
   `SessionStream.SendRewound`.
 - `acp.ErrorCodeQuotaExceeded` (`-32003`), `acp.ErrorCodeOverloaded` (`-32004`) and their
   constructors `acp.QuotaExceeded` and `acp.Overloaded`.
+- `acpmcp.WithMaxActiveRequests`: a server runs at most 64 requests at once by default, as
+  upstream, and a request over the limit gets `-32004` (Overloaded) before the admission check.
 
 ### Fixed
 
@@ -78,8 +80,8 @@ All notable changes to this module are recorded here. The format follows
   (`acp.ErrorCodeResourceNotFound`), a server that ends without an outcome or a failed admit check
   is `-32603` (`acp.ErrorCodeInternalError`), and a capacity limit is `-32004`
   (`acp.ErrorCodeOverloaded`). `ErrorCodeResourceLimit`, `ErrorCodeServerUnavailable` and
-  `ErrorCodeBackendFailed` (`-33000`–`-33002`) are removed. Only its docs name `acp.ErrorCodeOverloaded`, so `acpmcp`
-  still builds against `v0.8.0`.
+  `ErrorCodeBackendFailed` (`-33000`–`-33002`) are removed. `acpmcp` spells `-32004` out instead
+  of naming `acp.ErrorCodeOverloaded`, so it still builds against `v0.8.0`.
 
 ### Changed
 

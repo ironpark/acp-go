@@ -31,9 +31,19 @@ type host struct {
 
 // hosted is a registered MCP server and how its requests are admitted.
 type hosted struct {
-	server *mcp.Server
-	admit  func(ctx context.Context, r *Request) error // nil admits every request
+	server    *mcp.Server
+	admit     func(ctx context.Context, r *Request) error // nil admits every request
+	maxActive int                                         // see WithMaxActiveRequests
+	active    int                                         // operations running; guarded by host.mu
 }
+
+// defaultMaxActiveRequests is a server's limit unless WithMaxActiveRequests
+// sets another, as upstream.
+const defaultMaxActiveRequests = 64
+
+// codeOverloaded is acp.ErrorCodeOverloaded, spelled out because this module
+// builds against a root release that predates it.
+const codeOverloaded = -32004
 
 func newHost(notify func(context.Context, message) error) *host {
 	return &host{notify: notify, servers: map[string]*hosted{}, active: map[[2]string]bool{}}
@@ -41,7 +51,7 @@ func newHost(notify func(context.Context, message) error) *host {
 
 // add registers server and returns the id the agent addresses it by.
 func (h *host) add(server *mcp.Server, opts []ServerOption) string {
-	entry := &hosted{server: server}
+	entry := &hosted{server: server, maxActive: defaultMaxActiveRequests}
 	for _, opt := range opts {
 		opt(entry)
 	}
@@ -63,11 +73,19 @@ func (h *host) claim(m message) (*hosted, func(), error) {
 		return nil, nil, &acp.RequestError{Code: acp.ErrorCodeResourceNotFound, Message: "mcp server " + m.serverID + " is not available"}
 	case h.active[key]:
 		return nil, nil, acp.InvalidParams(fmt.Sprintf("mcp request %q is already active for server %s", m.requestID, m.serverID))
+	case server.active >= server.maxActive:
+		return nil, nil, &acp.RequestError{
+			Code:    codeOverloaded,
+			Message: "MCP-over-ACP active request limit exceeded",
+			Data:    map[string]string{"serverId": m.serverID},
+		}
 	}
 	h.active[key] = true
+	server.active++
 	return server, func() {
 		h.mu.Lock()
 		delete(h.active, key)
+		server.active--
 		h.mu.Unlock()
 	}, nil
 }
