@@ -18,7 +18,8 @@ type ClientSideConnection struct {
 	conn   *jsonrpc.Connection
 	client Client
 
-	authStatus atomic.Pointer[AuthStatusResponse] // see AuthStatus
+	authStatus  atomic.Pointer[AuthStatusResponse]  // see AuthStatus
+	quotaStatus atomic.Pointer[QuotaStatusResponse] // see QuotaStatus
 
 	mu       sync.Mutex
 	sessions map[SessionID]*acpconn.Queue[SessionUpdate] // one per ClientSession

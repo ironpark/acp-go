@@ -3322,12 +3322,13 @@ type ErrorData struct{ raw jsontext.Value }
 
 // ErrorDataAlternative is the set of Go types ErrorData can hold.
 type ErrorDataAlternative interface {
-	UnsupportedProtocolVersionErrorData | SessionNotFoundErrorData | jsontext.Value
+	UnsupportedProtocolVersionErrorData | SessionNotFoundErrorData | QuotaExceededErrorData | jsontext.Value
 }
 
 var errorDataAlternatives = union.Table(
 	union.Alt[UnsupportedProtocolVersionErrorData](union.Rule{NonNull: true, Required: []string{"requested", "supported"}, NotNull: []string{"requested", "supported"}}),
 	union.Alt[SessionNotFoundErrorData](union.Rule{NonNull: true, Required: []string{"sessionId"}, NotNull: []string{"sessionId"}}),
+	union.Alt[QuotaExceededErrorData](union.Rule{NonNull: true}),
 	union.Alt[jsontext.Value](union.Rule{}),
 )
 
@@ -3833,7 +3834,7 @@ func (IdleStateUpdateUntagged) Tag() string { return "" }
 // [Agent Reports Output]: https://agentclientprotocol.com/protocol/v2/draft/prompt-lifecycle#3-agent-reports-output
 type SessionUpdate struct{ value SessionUpdateVariant }
 
-// SessionUpdateVariant is implemented by [SessionUpdateUserMessageChunk], [SessionUpdateUserMessage], [SessionUpdateAgentMessageChunk], [SessionUpdateAgentMessage], [SessionUpdateAgentThoughtChunk], [SessionUpdateAgentThought], [SessionUpdateStateUpdate], [SessionUpdateToolCallContentChunk], [SessionUpdateToolCallUpdate], [SessionUpdateTerminalUpdate], [SessionUpdateTerminalOutputChunk], [SessionUpdatePlanUpdate], [SessionUpdatePlanRemoved], [SessionUpdateAvailableCommandsUpdate], [SessionUpdateConfigOptionUpdate], [SessionUpdateSessionInfoUpdate], [SessionUpdateUsageUpdate], [SessionUpdateNotice], [SessionUpdateCompactionUpdate], [SessionUpdateCompactionSummaryChunk], [SessionUpdateReplayComplete], [SessionUpdatePromptSuggestionsUpdate], [SessionUpdateCursorUpdate], [SessionUpdateSubagentUpdate], [SessionUpdateSessionMessage], [SessionUpdateSessionMessageChunk], [SessionUpdateCustom].
+// SessionUpdateVariant is implemented by [SessionUpdateUserMessageChunk], [SessionUpdateUserMessage], [SessionUpdateAgentMessageChunk], [SessionUpdateAgentMessage], [SessionUpdateAgentThoughtChunk], [SessionUpdateAgentThought], [SessionUpdateStateUpdate], [SessionUpdateToolCallContentChunk], [SessionUpdateToolCallUpdate], [SessionUpdateTerminalUpdate], [SessionUpdateTerminalOutputChunk], [SessionUpdatePlanUpdate], [SessionUpdatePlanRemoved], [SessionUpdateAvailableCommandsUpdate], [SessionUpdateConfigOptionUpdate], [SessionUpdateSessionInfoUpdate], [SessionUpdateUsageUpdate], [SessionUpdateNotice], [SessionUpdateCompactionUpdate], [SessionUpdateCompactionSummaryChunk], [SessionUpdateReplayComplete], [SessionUpdatePromptSuggestionsUpdate], [SessionUpdateCursorUpdate], [SessionUpdateSessionRewound], [SessionUpdateSubagentUpdate], [SessionUpdateSessionMessage], [SessionUpdateSessionMessageChunk], [SessionUpdateCustom].
 type SessionUpdateVariant interface {
 	sessionUpdateVariant()
 	Tag() string
@@ -3866,6 +3867,7 @@ type SessionUpdateVariants interface {
 		SessionUpdateReplayComplete |
 		SessionUpdatePromptSuggestionsUpdate |
 		SessionUpdateCursorUpdate |
+		SessionUpdateSessionRewound |
 		SessionUpdateSubagentUpdate |
 		SessionUpdateSessionMessage |
 		SessionUpdateSessionMessageChunk |
@@ -4062,6 +4064,12 @@ func unmarshalSessionUpdateVariant(dec *jsontext.Decoder, out *SessionUpdateVari
 		*out = v
 	case "cursor_update":
 		var v SessionUpdateCursorUpdate
+		if err := json.Unmarshal(raw, &v, dec.Options()); err != nil {
+			return err
+		}
+		*out = v
+	case "session_rewound":
+		var v SessionUpdateSessionRewound
 		if err := json.Unmarshal(raw, &v, dec.Options()); err != nil {
 			return err
 		}
@@ -4662,11 +4670,19 @@ func (v *SessionUpdateSessionInfoUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder
 // SessionUpdateUsageUpdate is the SessionUpdate variant with sessionUpdate "usage_update".
 //
 // Context window and cost update for a session.
+//
+// Omitted fields leave the last reported values unchanged. `null` clears the
+// corresponding value. A concrete `_meta` object patches the stored metadata by
+// top-level key.
 type SessionUpdateUsageUpdate struct {
 	// Tokens currently in context.
-	Used uint64 `json:"used"`
+	//
+	// Omitted leaves the last reported value unchanged. `null` clears it. A value replaces it.
+	Used optional.Value[uint64] `json:"used,omitzero"`
 	// Total context window size in tokens.
-	Size uint64 `json:"size"`
+	//
+	// Omitted leaves the last reported size unchanged. `null` clears it. A value replaces it.
+	Size optional.Value[uint64] `json:"size,omitzero"`
 	// Cumulative session cost.
 	//
 	// Omitted leaves the last reported cost unchanged. `null` clears it. A value replaces it.
@@ -4947,6 +4963,55 @@ func (v SessionUpdateCursorUpdate) MarshalJSONTo(enc *jsontext.Encoder) error {
 // UnmarshalJSONFrom implements [json.UnmarshalerFrom].
 func (v *SessionUpdateCursorUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return unmarshalSessionUpdateTagged(dec, "SessionUpdateCursorUpdate", "cursor_update", (*sessionUpdateCursorUpdateFields)(v))
+}
+
+// SessionUpdateSessionRewound is the SessionUpdate variant with sessionUpdate "session_rewound".
+//
+// Reports that the Agent rewound the session to a session cursor.
+//
+// The Agent MUST send this update for every rewind, on each connection where
+// the session is active and the Client advertised the `session.rewind` Client
+// capability. That covers a rewind the Client requested with `session/rewind`
+// and one the Agent started on its own. For a `session/rewind` request, the
+// Agent MUST send it before the response.
+//
+// A Client that receives it removes every entity after the cursor's position
+// from its copy of the session.
+// The rewind invalidates the cursor that the update names and every cursor
+// anchored to a removed entity. The Agent sends no `cursor_update` for them.
+// After this update, the Agent MUST NOT send an update for a removed entity.
+//
+// See the [Session Rewind RFD].
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+//
+// [Session Rewind RFD]: https://agentclientprotocol.com/rfds/session-rewind
+type SessionUpdateSessionRewound struct {
+	// The cursor that names the rewind point. The Agent removed the session's
+	// history after this cursor's position.
+	//
+	// The cursor does not need to advertise `capabilities.rewind` when the Agent
+	// started the rewind on its own.
+	CursorID CursorID `json:"cursorId"`
+	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
+	Meta Meta `json:"_meta,omitzero"`
+}
+
+func (SessionUpdateSessionRewound) sessionUpdateVariant() {}
+
+// Tag returns "session_rewound".
+func (SessionUpdateSessionRewound) Tag() string { return "session_rewound" }
+
+type sessionUpdateSessionRewoundFields SessionUpdateSessionRewound
+
+// MarshalJSONTo implements [json.MarshalerTo].
+func (v SessionUpdateSessionRewound) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return json.MarshalEncode(enc, sessionUpdateTagged[sessionUpdateSessionRewoundFields]{"session_rewound", sessionUpdateSessionRewoundFields(v)})
+}
+
+// UnmarshalJSONFrom implements [json.UnmarshalerFrom].
+func (v *SessionUpdateSessionRewound) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	return unmarshalSessionUpdateTagged(dec, "SessionUpdateSessionRewound", "session_rewound", (*sessionUpdateSessionRewoundFields)(v))
 }
 
 // SessionUpdateSubagentUpdate is a notification that the enclosing parent session created and owns a child session.
@@ -6817,12 +6882,11 @@ type ElicitationContentValue struct{ raw jsontext.Value }
 
 // ElicitationContentValueAlternative is the set of Go types ElicitationContentValue can hold.
 type ElicitationContentValueAlternative interface {
-	string | int64 | float64 | bool | []string | jsontext.Value
+	string | float64 | bool | []string | jsontext.Value
 }
 
 var elicitationContentValueAlternatives = union.Table(
 	union.Alt[string](union.Rule{NonNull: true}),
-	union.Alt[int64](union.Rule{NonNull: true}),
 	union.Alt[float64](union.Rule{NonNull: true}),
 	union.Alt[bool](union.Rule{NonNull: true}),
 	union.Alt[[]string](union.Rule{NonNull: true}),

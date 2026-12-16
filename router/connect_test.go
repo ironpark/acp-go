@@ -2,6 +2,7 @@ package router_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"net/http/httptest"
 	"strings"
 	"sync/atomic"
@@ -97,4 +98,46 @@ func TestConnectFallsBackToV1(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
+}
+
+// TestRepeatedInitializeOverTheWire switches a routed connection from v2 to
+// v1 over each remote transport.
+func TestRepeatedInitializeOverTheWire(t *testing.T) {
+	r, _ := repeatRouter(nil, nil)
+	url, _ := remoteAgent(t, r.Serve)
+	for name, dial := range dialers(url) {
+		t.Run(name, func(t *testing.T) {
+			ctx := t.Context()
+			tr, err := dial(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer tr.Close()
+			call := func(id int, rest string) string {
+				t.Helper()
+				if err := tr.WriteMessage(ctx, jsontext.Value(request(id, rest))); err != nil {
+					t.Fatal(err)
+				}
+				for {
+					data, err := tr.ReadMessage(ctx)
+					if err != nil {
+						t.Fatal(err)
+					}
+					if len(data) > 0 {
+						return string(data)
+					}
+				}
+			}
+			if got := call(1, initV3); !strings.Contains(got, `"protocolVersion":2`) {
+				t.Fatalf("first initialize = %s", got)
+			}
+			// The repeat reuses the first id.
+			if got := call(1, initV1); !strings.Contains(got, `"protocolVersion":1`) {
+				t.Fatalf("repeated initialize = %s", got)
+			}
+			if got := call(2, `"method":"session/new","params":{"cwd":"/tmp","mcpServers":[]}}`); !strings.Contains(got, "v1-session") {
+				t.Fatalf("session/new = %s, want the v1 agent", got)
+			}
+		})
+	}
 }

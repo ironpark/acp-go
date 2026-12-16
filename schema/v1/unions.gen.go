@@ -1731,7 +1731,7 @@ func (v *SessionConfigSelectOptions) UnmarshalJSONFrom(dec *jsontext.Decoder) er
 // [Agent Reports Output]: https://agentclientprotocol.com/protocol/v1/draft/prompt-turn#3-agent-reports-output
 type SessionUpdate struct{ value SessionUpdateVariant }
 
-// SessionUpdateVariant is implemented by [SessionUpdateUserMessageChunk], [SessionUpdateAgentMessageChunk], [SessionUpdateAgentThoughtChunk], [SessionUpdateToolCall], [SessionUpdateToolCallUpdate], [SessionUpdatePlan], [SessionUpdatePlanUpdate], [SessionUpdatePlanRemoved], [SessionUpdateAvailableCommandsUpdate], [SessionUpdateCurrentModeUpdate], [SessionUpdateConfigOptionUpdate], [SessionUpdateSessionInfoUpdate], [SessionUpdateUsageUpdate], [SessionUpdateNotice], [SessionUpdateCompactionUpdate], [SessionUpdateCompactionSummaryChunk], [SessionUpdatePromptSuggestionsUpdate], [SessionUpdateCursorUpdate], [SessionUpdateSubagentUpdate], [SessionUpdateSessionMessage], [SessionUpdateSessionMessageChunk], [SessionUpdateUnknown].
+// SessionUpdateVariant is implemented by [SessionUpdateUserMessageChunk], [SessionUpdateAgentMessageChunk], [SessionUpdateAgentThoughtChunk], [SessionUpdateToolCall], [SessionUpdateToolCallUpdate], [SessionUpdatePlan], [SessionUpdatePlanUpdate], [SessionUpdatePlanRemoved], [SessionUpdateAvailableCommandsUpdate], [SessionUpdateCurrentModeUpdate], [SessionUpdateConfigOptionUpdate], [SessionUpdateSessionInfoUpdate], [SessionUpdateUsageUpdate], [SessionUpdateNotice], [SessionUpdateCompactionUpdate], [SessionUpdateCompactionSummaryChunk], [SessionUpdatePromptSuggestionsUpdate], [SessionUpdateCursorUpdate], [SessionUpdateSessionRewound], [SessionUpdateSubagentUpdate], [SessionUpdateSessionMessage], [SessionUpdateSessionMessageChunk], [SessionUpdateUnknown].
 type SessionUpdateVariant interface {
 	sessionUpdateVariant()
 	Tag() string
@@ -1759,6 +1759,7 @@ type SessionUpdateVariants interface {
 		SessionUpdateCompactionSummaryChunk |
 		SessionUpdatePromptSuggestionsUpdate |
 		SessionUpdateCursorUpdate |
+		SessionUpdateSessionRewound |
 		SessionUpdateSubagentUpdate |
 		SessionUpdateSessionMessage |
 		SessionUpdateSessionMessageChunk |
@@ -1925,6 +1926,12 @@ func unmarshalSessionUpdateVariant(dec *jsontext.Decoder, out *SessionUpdateVari
 		*out = v
 	case "cursor_update":
 		var v SessionUpdateCursorUpdate
+		if err := json.Unmarshal(raw, &v, dec.Options()); err != nil {
+			return err
+		}
+		*out = v
+	case "session_rewound":
+		var v SessionUpdateSessionRewound
 		if err := json.Unmarshal(raw, &v, dec.Options()); err != nil {
 			return err
 		}
@@ -2592,6 +2599,57 @@ func (v SessionUpdateCursorUpdate) MarshalJSONTo(enc *jsontext.Encoder) error {
 // UnmarshalJSONFrom implements [json.UnmarshalerFrom].
 func (v *SessionUpdateCursorUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
 	return unmarshalSessionUpdateTagged(dec, "SessionUpdateCursorUpdate", "cursor_update", (*sessionUpdateCursorUpdateFields)(v))
+}
+
+// SessionUpdateSessionRewound is the SessionUpdate variant with sessionUpdate "session_rewound".
+//
+// Reports that the Agent rewound the session to a session cursor.
+//
+// The Agent MUST send this update for every rewind, on each connection where
+// the session is active and the Client advertised the `session.rewind` Client
+// capability. That covers a rewind the Client requested with `session/rewind`
+// and one the Agent started on its own. For a `session/rewind` request, the
+// Agent MUST send it before the response.
+//
+// A Client that receives it removes every entity after the cursor's position
+// from its copy of the session.
+// The Client also removes its own copy of every prompt after that position
+// that the Agent did not report.
+// The rewind invalidates the cursor that the update names and every cursor
+// anchored to a removed entity. The Agent sends no `cursor_update` for them.
+// After this update, the Agent MUST NOT send an update for a removed entity.
+//
+// See the [Session Rewind RFD].
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+//
+// [Session Rewind RFD]: https://agentclientprotocol.com/rfds/session-rewind
+type SessionUpdateSessionRewound struct {
+	// The cursor that names the rewind point. The Agent removed the session's
+	// history after this cursor's position.
+	//
+	// The cursor does not need to advertise `capabilities.rewind` when the Agent
+	// started the rewind on its own.
+	CursorID CursorID `json:"cursorId"`
+	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
+	Meta Meta `json:"_meta,omitzero"`
+}
+
+func (SessionUpdateSessionRewound) sessionUpdateVariant() {}
+
+// Tag returns "session_rewound".
+func (SessionUpdateSessionRewound) Tag() string { return "session_rewound" }
+
+type sessionUpdateSessionRewoundFields SessionUpdateSessionRewound
+
+// MarshalJSONTo implements [json.MarshalerTo].
+func (v SessionUpdateSessionRewound) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return json.MarshalEncode(enc, sessionUpdateTagged[sessionUpdateSessionRewoundFields]{"session_rewound", sessionUpdateSessionRewoundFields(v)})
+}
+
+// UnmarshalJSONFrom implements [json.UnmarshalerFrom].
+func (v *SessionUpdateSessionRewound) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	return unmarshalSessionUpdateTagged(dec, "SessionUpdateSessionRewound", "session_rewound", (*sessionUpdateSessionRewoundFields)(v))
 }
 
 // SessionUpdateSubagentUpdate is a notification that the enclosing parent session created and owns a child session.
@@ -4088,8 +4146,8 @@ func (MCPServerStdio) Tag() string { return "" }
 // `session/set_config_option`, an unknown `configId`, a `type` that does not match the
 // option, or a value that is not allowed is ignored instead of rejected.
 //
-// Clients only send `type: "boolean"` entries when they advertise
-// `sessionCapabilities.configOptions.boolean`.
+// Clients MUST NOT send `type: "boolean"` entries unless they advertised
+// `clientCapabilities.session.configOptions.boolean`.
 //
 // InitialSessionConfigOption is a tagged union discriminated by the "type" member. Use [NewInitialSessionConfigOption]
 // or a type switch on [InitialSessionConfigOption.Variant] to work with it. The zero value holds no

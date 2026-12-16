@@ -1211,16 +1211,11 @@ export const zSessionOptionsCapabilities = z.object({
 });
 
 /**
- * **UNSTABLE**
+ * Capabilities for the `session/set_title` method.
  *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
+ * Supplying `{}` means Clients can set session titles.
  *
- * Capabilities for Client-set session titles.
- *
- * Supplying `{}` means the agent supports `session/set_title`. Agents report titles
- * through `session/list` and `session_info_update` without this capability.
- *
- * @experimental
+ * See protocol docs: [Checking support](https://agentclientprotocol.com/protocol/v1/draft/session-titles#checking-support)
  */
 export const zSessionTitleCapabilities = z.object({
   _meta: defaultOnError(
@@ -1295,15 +1290,12 @@ export const zSessionCapabilities = z.object({
 });
 
 /**
- * **UNSTABLE**
+ * Authentication status capabilities supported by the Agent.
  *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
+ * Supplying `{}` means the Agent supports the `auth/status` method and can send
+ * `auth/status_update` notifications.
  *
- * Auth status capabilities supported by the agent.
- *
- * Supplying `{}` means the agent supports the `auth/status` method.
- *
- * @experimental
+ * See protocol docs: [Authentication status](https://agentclientprotocol.com/protocol/v1/draft/authentication#authentication-status)
  */
 export const zAuthStatusCapabilities = z.object({
   _meta: defaultOnError(
@@ -1348,6 +1340,25 @@ export const zAgentAuthCapabilities = z.object({
  * @experimental
  */
 export const zProvidersCapabilities = z.object({
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * Quota capabilities supported by the Agent.
+ *
+ * Supplying `{}` means the Agent supports the `quota/status` method and can send
+ * `quota/status_update` notifications.
+ *
+ * @experimental
+ */
+export const zQuotaCapabilities = z.object({
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -1400,6 +1411,7 @@ export const zAgentCapabilities = z.object({
     () => ({}),
   ),
   providers: defaultOnError(zProvidersCapabilities.nullish(), () => undefined),
+  quota: defaultOnError(zQuotaCapabilities.nullish(), () => undefined),
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -1671,13 +1683,11 @@ export const zLogoutResponse = z.object({
 });
 
 /**
- * **UNSTABLE**
+ * The Agent's authentication state.
  *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
+ * It says whether the user needs to sign in before the Agent can start a session.
  *
- * The agent's overall authentication state.
- *
- * @experimental
+ * See protocol docs: [States](https://agentclientprotocol.com/protocol/v1/draft/authentication#states)
  */
 export const zAuthState = z.union([
   z.literal("authenticated"),
@@ -1688,18 +1698,15 @@ export const zAuthState = z.union([
 ]);
 
 /**
- * **UNSTABLE**
- *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
- * An account or credential the agent has configured, such as a signed-in user
+ * An account or credential the Agent has configured, such as a signed-in user
  * account or an API key.
  *
- * All fields are display information only. Clients MUST NOT use them as stable
- * account identifiers, and SHOULD NOT log them or send them elsewhere, such as to
- * telemetry.
+ * All fields are for display only. Agents MUST NOT put secrets in any field.
+ * Clients MUST NOT use the fields as stable account identifiers.
+ * Clients SHOULD NOT log `name`, `email`, or `organization`, or send them
+ * elsewhere, such as to telemetry.
  *
- * @experimental
+ * See protocol docs: [Accounts](https://agentclientprotocol.com/protocol/v1/draft/authentication#accounts)
  */
 export const zAuthAccount = z.object({
   label: z.string(),
@@ -1715,17 +1722,145 @@ export const zAuthAccount = z.object({
 });
 
 /**
- * **UNSTABLE**
- *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
  * Response to the `auth/status` method.
  *
- * @experimental
+ * Reports whether the user needs to sign in and which accounts the Agent uses.
+ *
+ * See protocol docs: [Querying the status](https://agentclientprotocol.com/protocol/v1/draft/authentication#querying-the-status)
  */
 export const zAuthStatusResponse = z.object({
   state: zAuthState,
   accounts: defaultOnError(vecSkipError(zAuthAccount).optional(), () => []),
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * Typed identifier of a quota pool.
+ *
+ * @experimental
+ */
+export const zQuotaPoolId = z.string();
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * Whether a quota pool can be used.
+ *
+ * @experimental
+ */
+export const zQuotaPoolState = z.union([
+  z.literal("available"),
+  z.literal("exhausted"),
+  z.literal("unavailable"),
+  z.string(),
+]);
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * Typed identifier of a quota meter. It is unique within its pool.
+ *
+ * @experimental
+ */
+export const zQuotaMeterId = z.string();
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * How close a quota meter is to its limit.
+ *
+ * @experimental
+ */
+export const zQuotaMeterStatus = z.union([
+  z.literal("ok"),
+  z.literal("warning"),
+  z.literal("exceeded"),
+  z.string(),
+]);
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * One measurement of a quota pool, such as a 5-hour window, a weekly window, a balance,
+ * or a spend cap.
+ *
+ * Every value is optional. Agents report what their provider reports, and MUST NOT make
+ * up a value that the provider did not report.
+ *
+ * @experimental
+ */
+export const zQuotaMeter = z.object({
+  meterId: zQuotaMeterId,
+  label: defaultOnError(z.string().nullish(), () => undefined),
+  usedPercent: defaultOnError(z.number().nullish(), () => undefined),
+  used: defaultOnError(z.number().nullish(), () => undefined),
+  limit: defaultOnError(z.number().nullish(), () => undefined),
+  remaining: defaultOnError(z.number().nullish(), () => undefined),
+  unit: defaultOnError(z.string().nullish(), () => undefined),
+  window: defaultOnError(z.string().nullish(), () => undefined),
+  resetsAt: defaultOnError(
+    z.iso.datetime({ offset: true }).nullish(),
+    () => undefined,
+  ),
+  status: defaultOnError(zQuotaMeterStatus.nullish(), () => undefined),
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * An allowance that usage counts against, such as a plan allowance, a per-model
+ * allowance, a credit balance, or a budget for extra usage.
+ *
+ * @experimental
+ */
+export const zQuotaPool = z.object({
+  poolId: zQuotaPoolId,
+  label: defaultOnError(z.string().nullish(), () => undefined),
+  description: defaultOnError(z.string().nullish(), () => undefined),
+  url: defaultOnError(z.url().nullish(), () => undefined),
+  state: defaultOnError(zQuotaPoolState.nullish(), () => undefined),
+  meters: requiredDefaultOnError(vecSkipError(zQuotaMeter), () => []),
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * Response to the `quota/status` method.
+ *
+ * A snapshot of the quota of the accounts the Agent uses. It replaces the snapshot the
+ * Client holds.
+ *
+ * @experimental
+ */
+export const zQuotaStatusResponse = z.object({
+  pools: requiredDefaultOnError(vecSkipError(zQuotaPool), () => []),
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -1963,6 +2098,9 @@ export const zDeleteSessionResponse = z.object({
  *
  * Response from forking an existing session.
  *
+ * The new session is active once the Agent responds. The response carries none
+ * of the copied history. A Client that shows it calls `session/load` for the new session.
+ *
  * @experimental
  */
 export const zForkSessionResponse = z.object({
@@ -1972,6 +2110,22 @@ export const zForkSessionResponse = z.object({
     vecSkipError(zSessionConfigOption).nullish(),
     () => undefined,
   ),
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * Response from rewinding a session.
+ *
+ * @experimental
+ */
+export const zRewindSessionResponse = z.object({
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -2055,8 +2209,8 @@ export const zSessionStatusResponse = z.object({
  * The result is a snapshot. The options a session actually starts with are the ones in
  * the session setup response.
  *
- * Agents only return `type: "boolean"` options when the Client advertises
- * `sessionCapabilities.configOptions.boolean`.
+ * Agents MUST NOT return `type: "boolean"` options unless the Client advertised
+ * `clientCapabilities.session.configOptions.boolean`.
  *
  * @experimental
  */
@@ -2073,13 +2227,9 @@ export const zSessionOptionsResponse = z.object({
 });
 
 /**
- * **UNSTABLE**
- *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
  * Response from setting the title of a session.
  *
- * @experimental
+ * See protocol docs: [Setting a title](https://agentclientprotocol.com/protocol/v1/draft/session-titles#setting-a-title)
  */
 export const zSetSessionTitleResponse = z.object({
   title: z.string(),
@@ -2215,6 +2365,8 @@ export const zErrorCode = z.union([
   z.literal(-32800),
   z.literal(-32000),
   z.literal(-32002),
+  z.literal(-32003),
+  z.literal(-32004),
   z
     .int()
     .min(-2147483648, {
@@ -2253,11 +2405,13 @@ export const zAgentResponse = z.union([
       zDisableProviderResponse,
       zLogoutResponse,
       zAuthStatusResponse,
+      zQuotaStatusResponse,
       zNewSessionResponse,
       zLoadSessionResponse,
       zListSessionsResponse,
       zDeleteSessionResponse,
       zForkSessionResponse,
+      zRewindSessionResponse,
       zArchiveSessionResponse,
       zUnarchiveSessionResponse,
       zSessionStatusResponse,
@@ -2726,6 +2880,26 @@ export const zCursorForkCapabilities = z.object({
  *
  * This capability is not part of the spec yet, and may be removed or changed at any point.
  *
+ * Capability to rewind the session to a cursor with `session/rewind`.
+ *
+ * Supplying `{}` advertises support. An omitted or `null` `rewind` does not.
+ * Agents MUST only advertise it to a Client that advertised the
+ * `session.rewind` Client capability.
+ *
+ * @experimental
+ */
+export const zCursorRewindCapabilities = z.object({
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
  * The methods that currently accept a session cursor.
  *
  * See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
@@ -2734,6 +2908,7 @@ export const zCursorForkCapabilities = z.object({
  */
 export const zCursorCapabilities = z.object({
   fork: defaultOnError(zCursorForkCapabilities.nullish(), () => undefined),
+  rewind: defaultOnError(zCursorRewindCapabilities.nullish(), () => undefined),
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -2910,6 +3085,39 @@ export const zCursorUpdate = z.object({
   cursorId: zCursorId,
   capabilities: defaultOnError(zCursorCapabilities.nullish(), () => undefined),
   anchor: zCursorAnchor.nullish(),
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * Reports that the Agent rewound the session to a session cursor.
+ *
+ * The Agent MUST send this update for every rewind, on each connection where
+ * the session is active and the Client advertised the `session.rewind` Client
+ * capability. That covers a rewind the Client requested with `session/rewind`
+ * and one the Agent started on its own. For a `session/rewind` request, the
+ * Agent MUST send it before the response.
+ *
+ * A Client that receives it removes every entity after the cursor's position
+ * from its copy of the session.
+ * The Client also removes its own copy of every prompt after that position
+ * that the Agent did not report.
+ * The rewind invalidates the cursor that the update names and every cursor
+ * anchored to a removed entity. The Agent sends no `cursor_update` for them.
+ * After this update, the Agent MUST NOT send an update for a removed entity.
+ *
+ * See the [Session Rewind RFD](https://agentclientprotocol.com/rfds/session-rewind).
+ *
+ * @experimental
+ */
+export const zSessionRewound = z.object({
+  cursorId: zCursorId,
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -3280,6 +3488,11 @@ export const zSessionUpdate = z.union([
       sessionUpdate: z.literal("cursor_update"),
     }),
   ),
+  zSessionRewound.and(
+    z.object({
+      sessionUpdate: z.literal("session_rewound"),
+    }),
+  ),
   zSubagentUpdate.and(
     z.object({
       sessionUpdate: z.literal("subagent_update"),
@@ -3325,21 +3538,43 @@ export const zCompleteElicitationNotification = z.object({
 });
 
 /**
- * **UNSTABLE**
+ * Notification the Agent sends when its authentication status changes.
  *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
+ * Carries the same fields as the `auth/status` response. Each notification is a
+ * complete snapshot that replaces the status the Client holds. It applies to the
+ * whole connection, not to one session.
  *
- * Notification sent by the agent when its authentication status changes.
+ * Agents that advertise the `auth.status` capability MAY send it at any time after
+ * `initialize`, and SHOULD only send it when the reported status differs from the
+ * last one sent on the connection.
  *
- * Carries the same fields as the `auth/status` response. Agents that advertise the
- * `auth.status` capability MAY send it at any time after `initialize`, and SHOULD only
- * send it when the reported status differs from the last one sent on the connection.
- *
- * @experimental
+ * See protocol docs: [Status updates](https://agentclientprotocol.com/protocol/v1/draft/authentication#status-updates)
  */
 export const zAuthStatusUpdateNotification = z.object({
   state: zAuthState,
   accounts: defaultOnError(vecSkipError(zAuthAccount).optional(), () => []),
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * Notification sent by the Agent when the quota data it holds changes.
+ *
+ * Carries the same fields as the `quota/status` response. Each notification is a full
+ * snapshot that replaces the one the Client holds. Agents that advertise the `quota`
+ * capability MAY send it at any time after `initialize`, and SHOULD NOT send a snapshot
+ * that is the same as the last one sent on the connection.
+ *
+ * @experimental
+ */
+export const zQuotaStatusUpdateNotification = z.object({
+  pools: requiredDefaultOnError(vecSkipError(zQuotaPool), () => []),
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -3365,6 +3600,7 @@ export const zAgentNotification = z.object({
       zSessionNotification,
       zCompleteElicitationNotification,
       zAuthStatusUpdateNotification,
+      zQuotaStatusUpdateNotification,
       zExtNotification,
     ])
     .nullish(),
@@ -3373,7 +3609,7 @@ export const zAgentNotification = z.object({
 /**
  * File system capabilities that a client may support.
  *
- * See protocol docs: [FileSystem](https://agentclientprotocol.com/protocol/v1/draft/initialization#filesystem)
+ * See protocol docs: [FileSystem](https://agentclientprotocol.com/protocol/v1/draft/initialization#file-system)
  */
 export const zFileSystemCapabilities = z.object({
   readTextFile: defaultOnError(
@@ -3528,6 +3764,27 @@ export const zPromptSuggestionsCapabilities = z.object({
 export const zSessionCursorsCapabilities = z.record(z.string(), z.unknown());
 
 /**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * Client support for `session_rewound` session updates.
+ *
+ * Supplying `{}` means the Client removes the rewound history when it receives
+ * `session_rewound`. Agents MUST only send that update to a Client that
+ * advertised this capability. They MUST also only advertise
+ * `capabilities.rewind` on a cursor to such a Client. An Agent SHOULD NOT
+ * rewind a session on its own when the Client did not advertise it.
+ *
+ * A Client that advertises it also advertises `session.cursors`.
+ *
+ * See the [Session Rewind RFD](https://agentclientprotocol.com/rfds/session-rewind).
+ *
+ * @experimental
+ */
+export const zSessionRewindCapabilities = z.record(z.string(), z.unknown());
+
+/**
  * Session-related capabilities supported by the client.
  */
 export const zClientSessionCapabilities = z.object({
@@ -3548,6 +3805,7 @@ export const zClientSessionCapabilities = z.object({
     zSessionCursorsCapabilities.nullish(),
     () => undefined,
   ),
+  rewind: defaultOnError(zSessionRewindCapabilities.nullish(), () => undefined),
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -3781,20 +4039,39 @@ export const zLogoutRequest = z.object({
 });
 
 /**
+ * Request parameters for the `auth/status` method.
+ *
+ * Asks the Agent for its current authentication status. The request has no
+ * parameters of its own.
+ *
+ * Clients MUST NOT call this method unless the Agent advertises the `auth.status`
+ * capability. Agents MUST NOT change any state when they handle it, and MUST NOT
+ * reject it with `-32000` (Authentication required), because Clients call it to
+ * learn whether authentication is required.
+ *
+ * See protocol docs: [Querying the status](https://agentclientprotocol.com/protocol/v1/draft/authentication#querying-the-status)
+ */
+export const zAuthStatusRequest = z.object({
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
  * **UNSTABLE**
  *
  * This capability is not part of the spec yet, and may be removed or changed at any point.
  *
- * Request parameters for the `auth/status` method.
+ * Request parameters for the `quota/status` method.
  *
- * Queries the agent's current authentication state without changing it.
- *
- * Agents MUST NOT reject it with `auth_required` (`-32000`), since Clients call it to learn
- * whether authentication is required.
+ * Asks the Agent for a snapshot of every quota pool it knows about for the accounts it
+ * uses. The request names no session, so Clients can send it at any time after
+ * `initialize`.
  *
  * @experimental
  */
-export const zAuthStatusRequest = z.object({
+export const zQuotaStatusRequest = z.object({
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -3942,8 +4219,8 @@ export const zSystemPrompt = z.object({
  * `session/set_config_option`, an unknown `configId`, a `type` that does not match the
  * option, or a value that is not allowed is ignored instead of rejected.
  *
- * Clients only send `type: "boolean"` entries when they advertise
- * `sessionCapabilities.configOptions.boolean`.
+ * Clients MUST NOT send `type: "boolean"` entries unless they advertised
+ * `clientCapabilities.session.configOptions.boolean`.
  *
  * @experimental
  */
@@ -4073,10 +4350,10 @@ export const zDeleteSessionRequest = z.object({
  *
  * Request parameters for forking an existing session.
  *
- * Creates a new session based on the context of an existing one, allowing
- * operations like generating summaries without affecting the original session's history.
+ * Creates a new session from the history of an existing one. The source session
+ * does not change.
  *
- * Only available if the Agent supports the `session.fork` capability.
+ * Only available if the Agent supports the `sessionCapabilities.fork` capability.
  *
  * @experimental
  */
@@ -4094,6 +4371,39 @@ export const zForkSessionRequest = z.object({
     z.array(zInitialSessionConfigOption),
     () => [],
   ).optional(),
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * Request parameters for rewinding a session to a session cursor.
+ *
+ * The Agent removes the session's history after the cursor's position. The
+ * session keeps its ID and the history before that position. A rewind starts
+ * no work and does not restore files.
+ *
+ * If a `session/prompt` request is pending on the session, the Agent MUST cancel
+ * that prompt turn as if `session/cancel` had been called, and then rewind. The
+ * Agent MUST stop background work that the removed history started.
+ *
+ * The Agent MUST send a `session_rewound` update before it responds.
+ *
+ * This method has no Agent capability. An Agent that supports it advertises
+ * `capabilities.rewind` on its cursors.
+ *
+ * See the [Session Rewind RFD](https://agentclientprotocol.com/rfds/session-rewind).
+ *
+ * @experimental
+ */
+export const zRewindSessionRequest = z.object({
+  sessionId: zSessionId,
+  cursorId: zCursorId,
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -4203,21 +4513,17 @@ export const zSessionOptionsRequest = z.object({
 });
 
 /**
- * **UNSTABLE**
- *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
  * Request parameters for setting the title of a session.
  *
  * Only available if the Agent supports the `sessionCapabilities.title` capability.
  *
- * The session does not need to be active on the connection. Any session the Agent would
- * return from `session/list` can be retitled. A session that does not exist gets `-32002`.
+ * The session does not need to be active on the connection, so Clients can rename sessions
+ * they found through `session/list`. A session that does not exist gets `-32002`.
  *
- * The Agent responds only after it has stored the title. After a successful response, the
- * Agent SHOULD NOT replace the title with one it generates automatically.
+ * The Agent responds once it has stored the title. After that, the Agent SHOULD NOT
+ * replace the title with one it generates.
  *
- * @experimental
+ * See protocol docs: [Setting a title](https://agentclientprotocol.com/protocol/v1/draft/session-titles#setting-a-title)
  */
 export const zSetSessionTitleRequest = z.object({
   sessionId: zSessionId,
@@ -4342,11 +4648,13 @@ export const zClientRequest = z.object({
       zDisableProviderRequest,
       zLogoutRequest,
       zAuthStatusRequest,
+      zQuotaStatusRequest,
       zNewSessionRequest,
       zLoadSessionRequest,
       zListSessionsRequest,
       zDeleteSessionRequest,
       zForkSessionRequest,
+      zRewindSessionRequest,
       zArchiveSessionRequest,
       zUnarchiveSessionRequest,
       zSessionStatusRequest,

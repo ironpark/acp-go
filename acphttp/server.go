@@ -4,12 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json/jsontext"
-	"errors"
 	"io"
 	"mime"
 	"net/http"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	acp "github.com/ironpark/acp-go"
@@ -446,6 +446,7 @@ type httpServerConn struct {
 	id           string
 	initID       string
 	initResponse chan jsontext.Value
+	initAnswered atomic.Bool
 	incoming     chan jsontext.Value
 	done         chan struct{}
 	closeOnce    sync.Once
@@ -624,13 +625,12 @@ func (c *httpServerConn) WriteMessage(ctx context.Context, data jsontext.Value) 
 	if err != nil {
 		return err
 	}
-	if e.isResponse() && e.idKey() == c.initID {
-		select {
-		case c.initResponse <- data.Clone():
-			return nil
-		default:
-			return errors.New("duplicate initialize response")
-		}
+	// Only the first initialize is answered in its POST's body. A repeat
+	// came on the connection, and so does its reply, even when it reuses
+	// the first one's id.
+	if e.isResponse() && e.idKey() == c.initID && c.initAnswered.CompareAndSwap(false, true) {
+		c.initResponse <- data.Clone() // buffered for the one reply
+		return nil
 	}
 	return c.route(e).push(ctx, data.Clone(), c.done)
 }

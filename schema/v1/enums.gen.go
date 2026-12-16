@@ -159,11 +159,15 @@ func (v LLMProtocol) Known() bool {
 	return false
 }
 
-// AuthState is the agent's overall authentication state.
+// AuthState is the Agent's authentication state.
+//
+// It says whether the user needs to sign in before the Agent can start a session.
+//
+// See protocol docs: [States]
 //
 // AuthState also accepts values outside the listed constants; use [AuthState.Known] to check.
 //
-// Experimental: not part of the spec yet; it may change or be removed.
+// [States]: https://agentclientprotocol.com/protocol/v1/draft/authentication#states
 type AuthState string
 
 const (
@@ -177,6 +181,60 @@ const (
 func (v AuthState) Known() bool {
 	switch v {
 	case AuthStateAuthenticated, AuthStateUnauthenticated, AuthStateNotRequired, AuthStateUnknown:
+		return true
+	}
+	return false
+}
+
+// Typed identifier of a quota pool.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+type QuotaPoolID string
+
+// QuotaPoolState also accepts values outside the listed constants; use [QuotaPoolState.Known] to check.
+//
+// Whether a quota pool can be used.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+type QuotaPoolState string
+
+const (
+	QuotaPoolStateAvailable   QuotaPoolState = "available"
+	QuotaPoolStateExhausted   QuotaPoolState = "exhausted"
+	QuotaPoolStateUnavailable QuotaPoolState = "unavailable"
+)
+
+// Known reports whether v is one of the protocol-defined constants.
+func (v QuotaPoolState) Known() bool {
+	switch v {
+	case QuotaPoolStateAvailable, QuotaPoolStateExhausted, QuotaPoolStateUnavailable:
+		return true
+	}
+	return false
+}
+
+// Typed identifier of a quota meter. It is unique within its pool.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+type QuotaMeterID string
+
+// QuotaMeterStatus also accepts values outside the listed constants; use [QuotaMeterStatus.Known] to check.
+//
+// How close a quota meter is to its limit.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+type QuotaMeterStatus string
+
+const (
+	QuotaMeterStatusOk       QuotaMeterStatus = "ok"
+	QuotaMeterStatusWarning  QuotaMeterStatus = "warning"
+	QuotaMeterStatusExceeded QuotaMeterStatus = "exceeded"
+)
+
+// Known reports whether v is one of the protocol-defined constants.
+func (v QuotaMeterStatus) Known() bool {
+	switch v {
+	case QuotaMeterStatusOk, QuotaMeterStatusWarning, QuotaMeterStatusExceeded:
 		return true
 	}
 	return false
@@ -278,12 +336,14 @@ const (
 	ErrorCodeRequestCancelled       ErrorCode = -32800
 	ErrorCodeAuthenticationRequired ErrorCode = -32000
 	ErrorCodeResourceNotFound       ErrorCode = -32002
+	ErrorCodeValue32003             ErrorCode = -32003
+	ErrorCodeValue32004             ErrorCode = -32004
 )
 
 // Known reports whether v is one of the protocol-defined constants.
 func (v ErrorCode) Known() bool {
 	switch v {
-	case ErrorCodeParseError, ErrorCodeInvalidRequest, ErrorCodeMethodNotFound, ErrorCodeInvalidParams, ErrorCodeInternalError, ErrorCodeRequestCancelled, ErrorCodeAuthenticationRequired, ErrorCodeResourceNotFound:
+	case ErrorCodeParseError, ErrorCodeInvalidRequest, ErrorCodeMethodNotFound, ErrorCodeInvalidParams, ErrorCodeInternalError, ErrorCodeRequestCancelled, ErrorCodeAuthenticationRequired, ErrorCodeResourceNotFound, ErrorCodeValue32003, ErrorCodeValue32004:
 		return true
 	}
 	return false

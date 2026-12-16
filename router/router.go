@@ -1,12 +1,33 @@
 // Package router serves ACP v1 and the preview v2 on one endpoint.
 //
-// A [ProtocolRouter] reads the first message of a connection, which must be an
-// `initialize` request, and hands the connection to the highest configured
-// protocol version that does not exceed the version the client asked for.
+// A [ProtocolRouter] waits for a connection's `initialize` request and hands
+// the connection to the highest configured protocol version that does not
+// exceed the version the client asked for. While it waits, it ignores
+// notifications and responses and answers anything else with an error,
+// without closing the connection, so the client can send `initialize` again.
 // Only the initialize parameters are rewritten; every later message is
 // forwarded unchanged. This ports the upstream TypeScript SDK's
-// AgentProtocolRouter, with one difference: JSON-RPC batches are not
-// supported by this runtime, so a batched initialize is rejected.
+// AgentProtocolRouter.
+//
+// The client may also repeat `initialize`, waiting for each response, until it
+// sends some other request after an `initialize` succeeds. The router handles
+// each repeat like the first, across all configured versions, which lets a
+// client fall back to a lower version when it does not support the one
+// selected: a client that supports v1 and v3 asks for v3, gets v2, and then
+// asks for v1.
+//
+//   - A repeat that selects the version in use goes to the same agent.
+//   - A repeat that selects the other version goes to a new connection to that
+//     agent. If it accepts the repeat, the router closes the previous
+//     connection; if it rejects it, the previous connection and its
+//     initialization stay in effect.
+//   - A repeat the router rejects itself, such as one for a version no
+//     configured agent supports, also leaves the previous initialization in
+//     effect.
+//
+// A repeat sent before the previous `initialize` was answered goes unchanged to
+// the agent handling that one. Once repeats end, every message, `initialize`
+// included, goes unchanged to the agent in use.
 //
 // A v2 client routed to a v1-only agent receives a v1-shaped initialize
 // response carrying protocolVersion 1, exactly as upstream does; the client
@@ -19,9 +40,7 @@ import (
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
-	"io"
 	"math"
-	"sync"
 
 	acp "github.com/ironpark/acp-go"
 	"github.com/ironpark/acp-go/acp1"
@@ -62,60 +81,73 @@ func (r *ProtocolRouter) WithV2(newAgent func(*acp2.AgentSideConnection) acp2.Ag
 // is cancelled. Its signature is the one [acphttp.NewServer] takes, so an
 // HTTP endpoint serves both versions with acphttp.NewServer(r.Serve).
 //
+// A repeated initialize can move the connection to the other version's agent,
+// so one connection may create an agent of each version. Serve returns what
+// the connection of the agent in use returns.
+//
 // [acphttp.NewServer]: https://pkg.go.dev/github.com/ironpark/acp-go/acphttp#NewServer
 func (r *ProtocolRouter) Serve(ctx context.Context, transport acp.Transport) error {
-	first, err := readFirst(ctx, transport)
-	if err != nil {
-		if errors.Is(err, io.EOF) {
-			return nil
-		}
-		return err
-	}
+	return r.serve(ctx, transport)
+}
 
+// routingDecision says what to do with a message that arrives before the first
+// initialize is routed, or with a repeated initialize. Exactly one of reject
+// and message is set, or neither for a message to ignore.
+type routingDecision struct {
+	reject *rejection
+
+	version int            // selected protocol version
+	id      jsontext.Value // the initialize request's id
+	message jsontext.Value // the initialize rewritten for version
+}
+
+type rejection struct {
+	id  jsontext.Value
+	err *acp.RequestError
+}
+
+func reject(id jsontext.Value, err *acp.RequestError) routingDecision {
+	return routingDecision{reject: &rejection{id: id, err: err}}
+}
+
+// routeInitialize routes a valid initialize to a version, ignores
+// notifications and responses, and rejects anything else.
+func (r *ProtocolRouter) routeInitialize(data jsontext.Value) routingDecision {
+	null := jsontext.Value("null")
+	if data.Kind() == '[' {
+		// ACP does not use JSON-RPC batches on any version.
+		return reject(null, acp.InvalidRequest("JSON-RPC batches are not supported"))
+	}
 	var msg wireMessage
-	if err := json.Unmarshal(first, &msg); err != nil || first.Kind() != '{' {
-		// A batch or an undecodable first message: there is no id to answer
-		// with, so reject with a null id as upstream does.
-		return rejectAndClose(ctx, transport, jsontext.Value("null"),
-			acp.InvalidRequest("first ACP message must be an initialize request"))
+	if data.Kind() != '{' || json.Unmarshal(data, &msg) != nil {
+		return reject(null, acp.InvalidRequest("first ACP message must be an initialize request"))
 	}
 	if msg.Method == "" || len(msg.ID) == 0 {
-		// Notifications and response-shaped messages get no answer.
-		return transport.Close()
+		return routingDecision{} // notifications and responses get no answer
 	}
 	if msg.Method != initializeMethod {
-		return rejectAndClose(ctx, transport, msg.ID,
-			acp.InvalidRequest("first ACP request must be initialize"))
+		return reject(msg.ID, acp.InvalidRequest("first ACP request must be initialize"))
 	}
 
 	requested, ok := protocolVersionOf(msg.Params)
 	if !ok {
-		return rejectAndClose(ctx, transport, msg.ID,
-			acp.InvalidParams("initialize.protocolVersion must be a valid ACP protocol version"))
+		return reject(msg.ID, acp.InvalidParams("initialize.protocolVersion must be a valid ACP protocol version"))
 	}
 	selected, ok := r.highestCompatible(requested)
 	if !ok {
-		return rejectAndClose(ctx, transport, msg.ID, acp.UnsupportedProtocolVersion(uint16(requested), r.supported()...))
+		return reject(msg.ID, acp.UnsupportedProtocolVersion(uint16(requested), r.supported()...))
 	}
 
 	params, err := rewriteInitializeParams(msg.Params, requested, selected)
 	if err != nil {
-		return rejectAndClose(ctx, transport, msg.ID,
-			acp.InvalidParams("invalid initialize params: "+err.Error()))
+		return reject(msg.ID, acp.InvalidParams("invalid initialize params: "+err.Error()))
 	}
 	msg.Params = params
 	rewritten, err := json.Marshal(&msg)
 	if err != nil {
-		return rejectAndClose(ctx, transport, msg.ID, acp.InternalError(err.Error()))
+		return reject(msg.ID, acp.InternalError(err.Error()))
 	}
-
-	routed := &replayTransport{first: rewritten, Transport: transport}
-	switch selected {
-	case 2:
-		return acp2.NewAgentSideConnection(r.v2, routed, r.opts...).Start(ctx)
-	default:
-		return acp1.NewAgentSideConnection(r.v1, routed, r.opts...).Start(ctx)
-	}
+	return routingDecision{version: selected, id: msg.ID, message: rewritten}
 }
 
 // highestCompatible picks the newest configured version the client accepts.
@@ -151,19 +183,6 @@ type wireMessage struct {
 	Params  jsontext.Value `json:"params,omitzero"`
 	Result  jsontext.Value `json:"result,omitzero"`
 	Error   jsontext.Value `json:"error,omitzero"`
-}
-
-// readFirst returns the first non-empty message from the transport.
-func readFirst(ctx context.Context, transport acp.Transport) (jsontext.Value, error) {
-	for {
-		data, err := transport.ReadMessage(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if len(data) > 0 {
-			return data, nil
-		}
-	}
 }
 
 // protocolVersionOf extracts the protocolVersion of an initialize request or
@@ -298,8 +317,8 @@ func convert[T any](src any) (T, error) {
 	return out, err
 }
 
-// rejectAndClose answers the first request with an error and hangs up.
-func rejectAndClose(ctx context.Context, transport acp.Transport, id jsontext.Value, reqErr *acp.RequestError) error {
+// encodeError encodes an error response to the request with id.
+func encodeError(id jsontext.Value, reqErr *acp.RequestError) (jsontext.Value, error) {
 	response := map[string]any{
 		"jsonrpc": "2.0",
 		"id":      id,
@@ -311,31 +330,5 @@ func rejectAndClose(ctx context.Context, transport acp.Transport, id jsontext.Va
 	if reqErr.Data != nil {
 		response["error"].(map[string]any)["data"] = reqErr.Data
 	}
-	data, err := json.Marshal(response)
-	if err != nil {
-		return err
-	}
-	writeErr := transport.WriteMessage(ctx, data)
-	closeErr := transport.Close()
-	return errors.Join(writeErr, closeErr)
-}
-
-// replayTransport hands back the rewritten initialize message first and then
-// delegates to the real transport.
-type replayTransport struct {
-	acp.Transport
-
-	mu    sync.Mutex
-	first jsontext.Value
-}
-
-func (t *replayTransport) ReadMessage(ctx context.Context) (jsontext.Value, error) {
-	t.mu.Lock()
-	first := t.first
-	t.first = nil
-	t.mu.Unlock()
-	if first != nil {
-		return first, nil
-	}
-	return t.Transport.ReadMessage(ctx)
+	return json.Marshal(response)
 }

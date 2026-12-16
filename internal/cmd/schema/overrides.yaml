@@ -82,5 +82,7 @@ tristate:
     - ToolCallUpdate.title
     - UsageUpdate._meta
     - UsageUpdate.cost
+    - UsageUpdate.size
+    - UsageUpdate.used
     - UserMessage._meta
     - UserMessage.content

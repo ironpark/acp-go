@@ -16,8 +16,10 @@ official [MCP Go SDK](https://github.com/modelcontextprotocol/go-sdk): the clien
 The binding carries stateless MCP **2026-07-28** only. Each MCP request is an `mcp/message`
 request of its own, addressed by `serverId` and identified by a fresh `requestId`; there is
 no MCP connection, `initialize` handshake or connect/disconnect exchange. An MCP error comes
-back as the response's `error` outcome, apart from the binding's own ACP errors
-(`ErrorCodeServerUnavailable`, …).
+back as the response's `error` outcome, apart from the outer ACP errors of the binding, which
+has no codes of its own: `-32002` (Resource not found) for an unknown server, `-32004`
+(Overloaded) at a capacity limit, `-32603` (Internal error) when the server ends without an
+outcome, and `-32602` (Invalid params) for a malformed or rejected request.
 
 It is a separate module so that the SDK does not depend on the MCP SDK.
 
@@ -113,6 +115,10 @@ host.Add("project-tools", server, acpmcp.WithAdmit(func(ctx context.Context, r *
 
 A rejected request does not reach the server, and the agent gets the outer `-32602` with the
 reason. Decide there rather than in a tool: the MCP SDK turns a tool's error into a tool result.
+
+A server runs at most 64 requests at once; `acpmcp.WithMaxActiveRequests(n)` sets another limit.
+A request over it gets the outer `-32004` (Overloaded) without reaching the admission check, and
+can be tried again later.
 
 ## Example
 

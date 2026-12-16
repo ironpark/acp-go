@@ -6,8 +6,92 @@ All notable changes to this module are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-17
+
+### Schema
+
+- Pinned the TypeScript SDK at `757d4ab` (2.15.0). The ACP schema moves to **v1.38.0**, and v2 to
+  **2.0.0-beta.7**.
+- **Stabilized upstream:** authentication status (`auth/status`, `auth/status_update`, the
+  `auth.status` capability), session titles (`session/set_title` and its capability) and the
+  `speed` config option category, in both versions. `AuthStatusReader`, `AuthStatusListener` and
+  `SessionTitleSetter` lose the `Experimental:` note, and their docs state the stable rules.
+- **Quota (unstable):** `quota/status`, the `quota/status_update` notification, the agent `quota`
+  capability, quota pools with an optional `url`, and the `-32003` (Quota exceeded) error, whose
+  data in v2 is `QuotaExceededErrorData`.
+- **Session rewind (unstable):** `session/rewind`, the `session_rewound` session update, the
+  `rewind` capability on session cursors and the client `session.rewind` capability.
+- **`-32004` (Overloaded, unstable)**, which MCP-over-ACP now uses for a capacity limit.
+- v2 `ErrorData` is validated as any value, as the Rust schema keeps `Error.data` raw: custom error
+  data such as `{"errorKind":"rate_limit"}` and keys beside a defined shape are no longer dropped
+  by validated decoding.
+- Fork and set-title handler docs follow upstream's rules: the end-of-session fork cursor, a fork
+  response carries none of the copied history, and a title set by the client is not replaced.
+- Reference fixtures gain 53 cases for quota, rewind, error data and usage patches, checked
+  against Zod 4.6.7 together with the existing ones, none of which changed; the evaluator
+  snapshots are rewritten.
+
+### Added
+
+- `acp1`/`acp2`: `QuotaStatusReader` (`quota/status`, advertised as `quota`) and
+  `QuotaStatusListener` (`quota/status_update`), with `ClientSideConnection.GetQuotaStatus` and
+  `AgentSideConnection.QuotaStatusUpdate`. `ClientSideConnection.QuotaStatus` keeps the latest
+  snapshot from either, whether or not the client implements the listener.
+- `acp1`/`acp2`: `SessionRewinder` (`session/rewind`), `ClientSession.Rewind` and
+  `SessionStream.SendRewound`.
+- `acp.ErrorCodeQuotaExceeded` (`-32003`), `acp.ErrorCodeOverloaded` (`-32004`) and their
+  constructors `acp.QuotaExceeded` and `acp.Overloaded`.
+- `acpmcp.WithMaxActiveRequests`: a server runs at most 64 requests at once by default, as
+  upstream, and a request over the limit gets `-32004` (Overloaded) before the admission check.
+
+### Fixed
+
+- `acphttp` routes `session/rewind` and the v2 `tool_call/cancel` and `terminal/cancel` on the
+  session: their POSTs carry `Acp-Session-Id` and their replies use the session stream, so the
+  `session_rewound` update stays ahead of the rewind response.
+- **`router` negotiates a repeated `initialize` across its versions**, as upstream (#388). A
+  client that asked for v3, got v2 and then asked for v1 got `-32022` with `supported: [2]` from
+  the v2 agent although v1 was configured. Until the client sends another request after an
+  `initialize` succeeds, each repeat is routed like the first: a repeat for the other version goes
+  to a new connection to that agent, which replaces the previous one only if it accepts. A repeat
+  the router or the new agent rejects leaves the previous initialization in effect, and a router
+  serving both versions lists `supported: [1, 2]`. A repeat sent before the previous response, or
+  after another request, goes unchanged to the agent in use.
+- `acp2` checks an `initialize`'s `protocolVersion` before validating its params, as upstream: a
+  v1-shaped request, which has no v2 `info`, gets `-32022` instead of `-32602`.
+- **`acphttp` orders client POSTs per session instead of per connection**, as upstream (#379).
+  `ClientTransport` POSTed every message in turn, so a slow POST held back every session. Messages
+  for one session, and those of no session, are still sent one at a time in write order, but
+  different sessions no longer wait for each other, and a `$/cancel_request` stays behind the
+  request it cancels. Apart from the first `initialize`, `WriteMessage` returns once the message is
+  queued. A request refused with an HTTP error now gets a JSON-RPC error reply (`-32603`, with
+  `{status, body}` as data) instead of ending the connection; 401, 403, 404 and 410, network errors
+  and a failed notification or response still end it, and `ReadMessage` reports the failure.
+  `Close` sends the queued notifications and responses first, for up to 10 seconds, drops queued
+  requests, and returns an error if something was not delivered.
+- `acphttp` carries a repeated `initialize`: the client POSTs it on the connection instead of
+  failing, and the server sends its reply on the connection stream even when it reuses the first
+  request's id.
+
+### Breaking changes
+
+- **v2 `UsageUpdate.Used` and `Size`** (and `SessionUpdateUsageUpdate`) are now
+  `optional.Value[uint64]`: upstream made them patch fields, where omitted keeps the value, `null`
+  clears it and a value replaces it. `SessionStream.SendUsage` keeps its signature.
+- **`acpmcp` binding errors use ACP codes**, as upstream: an unknown server is `-32002`
+  (`acp.ErrorCodeResourceNotFound`), a server that ends without an outcome or a failed admit check
+  is `-32603` (`acp.ErrorCodeInternalError`), and a capacity limit is `-32004`
+  (`acp.ErrorCodeOverloaded`). `ErrorCodeResourceLimit`, `ErrorCodeServerUnavailable` and
+  `ErrorCodeBackendFailed` (`-33000`–`-33002`) are removed. `acpmcp` spells `-32004` out instead
+  of naming `acp.ErrorCodeOverloaded`, so it still builds against `v0.8.0`.
+
 ### Changed
 
+- `router`: a message the router rejects before initialization (a request other than
+  `initialize`, a batch, an `initialize` with bad params or an unsupported version) no longer
+  closes the connection, and notifications and responses before it are ignored instead of hanging
+  up, as upstream: the client may send `initialize` again. `Serve` returns once the client hangs
+  up.
 - `acpmcp` requires `github.com/ironpark/acp-go v0.8.0` and is tagged `acpmcp/v0.2.0`, carrying the
   attribution (`WithAttribution`, `AttributionFrom`) and admission (`WithAdmit`) APIs listed under
   0.8.0.

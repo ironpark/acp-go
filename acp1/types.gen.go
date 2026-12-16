@@ -29,11 +29,13 @@ type (
 	DisableProviderResponse         = schema.DisableProviderResponse
 	LogoutResponse                  = schema.LogoutResponse
 	AuthStatusResponse              = schema.AuthStatusResponse
+	QuotaStatusResponse             = schema.QuotaStatusResponse
 	NewSessionResponse              = schema.NewSessionResponse
 	LoadSessionResponse             = schema.LoadSessionResponse
 	ListSessionsResponse            = schema.ListSessionsResponse
 	DeleteSessionResponse           = schema.DeleteSessionResponse
 	ForkSessionResponse             = schema.ForkSessionResponse
+	RewindSessionResponse           = schema.RewindSessionResponse
 	ArchiveSessionResponse          = schema.ArchiveSessionResponse
 	UnarchiveSessionResponse        = schema.UnarchiveSessionResponse
 	SessionStatusResponse           = schema.SessionStatusResponse
@@ -48,6 +50,7 @@ type (
 	SessionNotification             = schema.SessionNotification
 	CompleteElicitationNotification = schema.CompleteElicitationNotification
 	AuthStatusUpdateNotification    = schema.AuthStatusUpdateNotification
+	QuotaStatusUpdateNotification   = schema.QuotaStatusUpdateNotification
 	ExtNotification                 = schema.ExtNotification
 	InitializeRequest               = schema.InitializeRequest
 	AuthenticateRequest             = schema.AuthenticateRequest
@@ -56,11 +59,13 @@ type (
 	DisableProviderRequest          = schema.DisableProviderRequest
 	LogoutRequest                   = schema.LogoutRequest
 	AuthStatusRequest               = schema.AuthStatusRequest
+	QuotaStatusRequest              = schema.QuotaStatusRequest
 	NewSessionRequest               = schema.NewSessionRequest
 	LoadSessionRequest              = schema.LoadSessionRequest
 	ListSessionsRequest             = schema.ListSessionsRequest
 	DeleteSessionRequest            = schema.DeleteSessionRequest
 	ForkSessionRequest              = schema.ForkSessionRequest
+	RewindSessionRequest            = schema.RewindSessionRequest
 	ArchiveSessionRequest           = schema.ArchiveSessionRequest
 	UnarchiveSessionRequest         = schema.UnarchiveSessionRequest
 	SessionStatusRequest            = schema.SessionStatusRequest
@@ -157,6 +162,7 @@ type (
 	CursorCapabilities                           = schema.CursorCapabilities
 	CursorForkCapabilities                       = schema.CursorForkCapabilities
 	CursorID                                     = schema.CursorID
+	CursorRewindCapabilities                     = schema.CursorRewindCapabilities
 	ElicitationCapabilities                      = schema.ElicitationCapabilities
 	ElicitationContentValue                      = schema.ElicitationContentValue
 	ElicitationContentValueAlternative           = schema.ElicitationContentValueAlternative
@@ -255,6 +261,13 @@ type (
 	ProxyResponseResult                          = schema.ProxyResponseResult
 	ProxyResponseResultResult                    = schema.ProxyResponseResultResult
 	ProxyResponseResultResultAlternative         = schema.ProxyResponseResultResultAlternative
+	QuotaCapabilities                            = schema.QuotaCapabilities
+	QuotaMeter                                   = schema.QuotaMeter
+	QuotaMeterID                                 = schema.QuotaMeterID
+	QuotaMeterStatus                             = schema.QuotaMeterStatus
+	QuotaPool                                    = schema.QuotaPool
+	QuotaPoolID                                  = schema.QuotaPoolID
+	QuotaPoolState                               = schema.QuotaPoolState
 	RequestID                                    = schema.RequestID
 	RequestIDAlternative                         = schema.RequestIDAlternative
 	RequestPermissionOutcome                     = schema.RequestPermissionOutcome
@@ -296,6 +309,7 @@ type (
 	SessionModeState                             = schema.SessionModeState
 	SessionOptionsCapabilities                   = schema.SessionOptionsCapabilities
 	SessionResumeCapabilities                    = schema.SessionResumeCapabilities
+	SessionRewindCapabilities                    = schema.SessionRewindCapabilities
 	SessionStatus                                = schema.SessionStatus
 	SessionStatusCapabilities                    = schema.SessionStatusCapabilities
 	SessionSystemPromptCapabilities              = schema.SessionSystemPromptCapabilities
@@ -319,6 +333,7 @@ type (
 	SessionUpdateSessionInfoUpdate               = schema.SessionUpdateSessionInfoUpdate
 	SessionUpdateSessionMessage                  = schema.SessionUpdateSessionMessage
 	SessionUpdateSessionMessageChunk             = schema.SessionUpdateSessionMessageChunk
+	SessionUpdateSessionRewound                  = schema.SessionUpdateSessionRewound
 	SessionUpdateSubagentUpdate                  = schema.SessionUpdateSubagentUpdate
 	SessionUpdateToolCall                        = schema.SessionUpdateToolCall
 	SessionUpdateToolCallUpdate                  = schema.SessionUpdateToolCallUpdate
@@ -386,6 +401,8 @@ const (
 	ErrorCodeRequestCancelled               = schema.ErrorCodeRequestCancelled
 	ErrorCodeAuthenticationRequired         = schema.ErrorCodeAuthenticationRequired
 	ErrorCodeResourceNotFound               = schema.ErrorCodeResourceNotFound
+	ErrorCodeValue32003                     = schema.ErrorCodeValue32003
+	ErrorCodeValue32004                     = schema.ErrorCodeValue32004
 	LLMProtocolAnthropic                    = schema.LLMProtocolAnthropic
 	LLMProtocolOpenAI                       = schema.LLMProtocolOpenAI
 	LLMProtocolAzure                        = schema.LLMProtocolAzure
@@ -404,6 +421,12 @@ const (
 	PlanEntryStatusPending                  = schema.PlanEntryStatusPending
 	PlanEntryStatusInProgress               = schema.PlanEntryStatusInProgress
 	PlanEntryStatusCompleted                = schema.PlanEntryStatusCompleted
+	QuotaMeterStatusOk                      = schema.QuotaMeterStatusOk
+	QuotaMeterStatusWarning                 = schema.QuotaMeterStatusWarning
+	QuotaMeterStatusExceeded                = schema.QuotaMeterStatusExceeded
+	QuotaPoolStateAvailable                 = schema.QuotaPoolStateAvailable
+	QuotaPoolStateExhausted                 = schema.QuotaPoolStateExhausted
+	QuotaPoolStateUnavailable               = schema.QuotaPoolStateUnavailable
 	RoleAssistant                           = schema.RoleAssistant
 	RoleUser                                = schema.RoleUser
 	SessionArchiveFilterExclude             = schema.SessionArchiveFilterExclude

@@ -10,15 +10,17 @@
 // a subscription's events, come back to the agent under the same ids, and
 // cancelling the request's context cancels the ACP request and the tool
 // behind it. An MCP error is the response's error outcome, kept apart from
-// the outer ACP errors of the binding ([ErrorCodeServerUnavailable] and the
-// rest).
+// the outer ACP errors of the binding, such as [acp.ErrorCodeResourceNotFound]
+// for an unknown server.
 //
 // A request can name the ACP session and tool call it was sent for: the agent
 // puts them in the request's context with [WithAttribution], and a handler of
 // the client's server reads them with [AttributionFrom]. They are for display
 // and routing, and grant no permission. A server that needs a session, or
 // accepts only some, is registered with [WithAdmit]: its check runs before
-// the server sees a request, and rejects one with the outer -32602.
+// the server sees a request, and rejects one with the outer -32602. A server
+// runs at most 64 requests at once unless [WithMaxActiveRequests] sets
+// another limit; a request over it gets -32004 (Overloaded).
 //
 // The client side is a Host: it registers *mcp.Server values and lists them in
 // session/new with the "acp" transport, and serves each request on a session

@@ -1241,5 +1241,424 @@
       "used": 1,
       "size": 2
     }
+  },
+  {
+    "schema": "zQuotaStatusResponse",
+    "input": {
+      "pools": [
+        {
+          "poolId": "plan",
+          "label": "Plan usage",
+          "description": "Pro plan",
+          "url": "https://example.com/usage",
+          "state": "available",
+          "meters": [
+            {
+              "meterId": "five-hour",
+              "label": "5-hour limit",
+              "usedPercent": 42.5,
+              "used": 12.5,
+              "limit": 50,
+              "remaining": 37.5,
+              "unit": "USD",
+              "window": "PT5H",
+              "resetsAt": "2026-12-16T10:00:00Z",
+              "status": "warning"
+            }
+          ]
+        }
+      ]
+    },
+    "success": true,
+    "output": {
+      "pools": [
+        {
+          "poolId": "plan",
+          "label": "Plan usage",
+          "description": "Pro plan",
+          "url": "https://example.com/usage",
+          "state": "available",
+          "meters": [
+            {
+              "meterId": "five-hour",
+              "label": "5-hour limit",
+              "usedPercent": 42.5,
+              "used": 12.5,
+              "limit": 50,
+              "remaining": 37.5,
+              "unit": "USD",
+              "window": "PT5H",
+              "resetsAt": "2026-12-16T10:00:00Z",
+              "status": "warning"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "schema": "zQuotaStatusResponse",
+    "input": {
+      "pools": [
+        {
+          "label": "no id",
+          "meters": []
+        },
+        {
+          "poolId": "p",
+          "url": "not a url",
+          "state": "throttled",
+          "meters": [
+            {
+              "label": "no id"
+            },
+            {
+              "meterId": "m",
+              "status": "critical",
+              "resetsAt": "tomorrow",
+              "usedPercent": "x"
+            }
+          ]
+        }
+      ]
+    },
+    "success": true,
+    "output": {
+      "pools": [
+        {
+          "poolId": "p",
+          "state": "throttled",
+          "meters": [
+            {
+              "meterId": "m",
+              "status": "critical"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "schema": "zQuotaStatusResponse",
+    "input": {
+      "pools": "x"
+    },
+    "success": true,
+    "output": {
+      "pools": []
+    }
+  },
+  {
+    "schema": "zQuotaStatusResponse",
+    "input": {},
+    "success": false
+  },
+  {
+    "schema": "zQuotaStatusResponse",
+    "input": {
+      "pools": [
+        {
+          "poolId": "p"
+        }
+      ]
+    },
+    "success": true,
+    "output": {
+      "pools": []
+    }
+  },
+  {
+    "schema": "zQuotaStatusUpdateNotification",
+    "input": {
+      "pools": []
+    },
+    "success": true,
+    "output": {
+      "pools": []
+    }
+  },
+  {
+    "schema": "zQuotaStatusRequest",
+    "input": {},
+    "success": true,
+    "output": {}
+  },
+  {
+    "schema": "zRewindSessionRequest",
+    "input": {
+      "sessionId": "s",
+      "cursorId": "c1"
+    },
+    "success": true,
+    "output": {
+      "sessionId": "s",
+      "cursorId": "c1"
+    }
+  },
+  {
+    "schema": "zRewindSessionRequest",
+    "input": {
+      "sessionId": "s"
+    },
+    "success": false
+  },
+  {
+    "schema": "zRewindSessionResponse",
+    "input": {},
+    "success": true,
+    "output": {}
+  },
+  {
+    "schema": "zSessionUpdate",
+    "input": {
+      "sessionUpdate": "session_rewound",
+      "cursorId": "c1"
+    },
+    "success": true,
+    "output": {
+      "cursorId": "c1",
+      "sessionUpdate": "session_rewound"
+    }
+  },
+  {
+    "schema": "zSessionUpdate",
+    "input": {
+      "sessionUpdate": "session_rewound"
+    },
+    "success": false
+  },
+  {
+    "schema": "zCursorCapabilities",
+    "input": {
+      "fork": {},
+      "rewind": {}
+    },
+    "success": true,
+    "output": {
+      "fork": {},
+      "rewind": {}
+    }
+  },
+  {
+    "schema": "zCursorCapabilities",
+    "input": {
+      "rewind": 5
+    },
+    "success": true,
+    "output": {}
+  },
+  {
+    "schema": "zClientSessionCapabilities",
+    "input": {
+      "rewind": {}
+    },
+    "success": true,
+    "output": {
+      "rewind": {}
+    }
+  },
+  {
+    "schema": "zClientSessionCapabilities",
+    "input": {
+      "rewind": "yes"
+    },
+    "success": true,
+    "output": {}
+  },
+  {
+    "schema": "zAgentCapabilities",
+    "input": {
+      "quota": {}
+    },
+    "success": true,
+    "output": {
+      "quota": {}
+    }
+  },
+  {
+    "schema": "zAgentCapabilities",
+    "input": {
+      "quota": 1
+    },
+    "success": true,
+    "output": {}
+  },
+  {
+    "schema": "zError",
+    "input": {
+      "code": -32003,
+      "message": "Quota exceeded"
+    },
+    "success": true,
+    "output": {
+      "code": -32003,
+      "message": "Quota exceeded"
+    }
+  },
+  {
+    "schema": "zError",
+    "input": {
+      "code": -32004,
+      "message": "Overloaded"
+    },
+    "success": true,
+    "output": {
+      "code": -32004,
+      "message": "Overloaded"
+    }
+  },
+  {
+    "schema": "zErrorData",
+    "input": {
+      "errorKind": "rate_limit"
+    },
+    "success": true,
+    "output": {
+      "errorKind": "rate_limit"
+    }
+  },
+  {
+    "schema": "zErrorData",
+    "input": {
+      "poolId": "p",
+      "meterId": "m",
+      "resetsAt": "2026-12-16T10:00:00Z",
+      "extra": 1
+    },
+    "success": true,
+    "output": {
+      "poolId": "p",
+      "meterId": "m",
+      "resetsAt": "2026-12-16T10:00:00Z",
+      "extra": 1
+    }
+  },
+  {
+    "schema": "zErrorData",
+    "input": {
+      "sessionId": "s",
+      "_meta": "x"
+    },
+    "success": true,
+    "output": {
+      "sessionId": "s",
+      "_meta": "x"
+    }
+  },
+  {
+    "schema": "zQuotaExceededErrorData",
+    "input": {
+      "poolId": "p",
+      "meterId": "m",
+      "resetsAt": "2026-12-16T10:00:00Z"
+    },
+    "success": true,
+    "output": {
+      "poolId": "p",
+      "meterId": "m",
+      "resetsAt": "2026-12-16T10:00:00Z"
+    }
+  },
+  {
+    "schema": "zQuotaExceededErrorData",
+    "input": {
+      "poolId": "p",
+      "resetsAt": "later",
+      "_meta": 1
+    },
+    "success": true,
+    "output": {
+      "poolId": "p"
+    }
+  },
+  {
+    "schema": "zError",
+    "input": {
+      "code": -32003,
+      "message": "Quota exceeded",
+      "data": {
+        "errorKind": "rate_limit"
+      }
+    },
+    "success": true,
+    "output": {
+      "code": -32003,
+      "message": "Quota exceeded",
+      "data": {
+        "errorKind": "rate_limit"
+      }
+    }
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {},
+    "success": true,
+    "output": {}
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "used": null,
+      "size": null
+    },
+    "success": true,
+    "output": {
+      "used": null,
+      "size": null
+    }
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "used": 100
+    },
+    "success": true,
+    "output": {
+      "used": 100
+    }
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "used": -1
+    },
+    "success": false
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "size": 1.5
+    },
+    "success": false
+  },
+  {
+    "schema": "zSessionUpdate",
+    "input": {
+      "sessionUpdate": "usage_update",
+      "cost": {
+        "amount": 1.5,
+        "currency": "USD"
+      }
+    },
+    "success": true,
+    "output": {
+      "cost": {
+        "amount": 1.5,
+        "currency": "USD"
+      },
+      "sessionUpdate": "usage_update"
+    }
+  },
+  {
+    "schema": "zSessionUpdate",
+    "input": {
+      "sessionUpdate": "usage_update",
+      "used": null
+    },
+    "success": true,
+    "output": {
+      "used": null,
+      "sessionUpdate": "usage_update"
+    }
   }
 ]

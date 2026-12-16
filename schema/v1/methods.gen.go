@@ -19,6 +19,7 @@ const (
 	AgentMethodsSessionList            = "session/list"
 	AgentMethodsSessionDelete          = "session/delete"
 	AgentMethodsSessionFork            = "session/fork"
+	AgentMethodsSessionRewind          = "session/rewind"
 	AgentMethodsSessionArchive         = "session/archive"
 	AgentMethodsSessionUnarchive       = "session/unarchive"
 	AgentMethodsSessionStatus          = "session/status"
@@ -28,6 +29,7 @@ const (
 	AgentMethodsSessionClose           = "session/close"
 	AgentMethodsLogout                 = "logout"
 	AgentMethodsAuthStatus             = "auth/status"
+	AgentMethodsQuotaStatus            = "quota/status"
 )
 
 // The ClientMethods constants mirror the SDK's CLIENT_METHODS table.
@@ -45,6 +47,7 @@ const (
 	ClientMethodsElicitationCreate        = "elicitation/create"
 	ClientMethodsElicitationComplete      = "elicitation/complete"
 	ClientMethodsAuthStatusUpdate         = "auth/status_update"
+	ClientMethodsQuotaStatusUpdate        = "quota/status_update"
 )
 
 // The ProtocolMethods constants mirror the SDK's PROTOCOL_METHODS table.

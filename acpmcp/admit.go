@@ -75,10 +75,23 @@ func (e *SessionError) Error() string { return e.Message }
 // ServerOption configures a server registered with a Host's Add.
 type ServerOption func(*hosted)
 
+// WithMaxActiveRequests limits how many requests to the server run at once;
+// the default is 64. A request over the limit fails with -32004
+// (acp.ErrorCodeOverloaded) before the admission check, and a later attempt
+// can succeed. A request counts from the binding's checks until its response,
+// including while its admission check runs. It panics if n is below 1.
+func WithMaxActiveRequests(n int) ServerOption {
+	if n < 1 {
+		panic("acpmcp: WithMaxActiveRequests needs a positive limit")
+	}
+	return func(s *hosted) { s.maxActive = n }
+}
+
 // WithAdmit sets the check that decides whether a request to the server is
 // served. The host calls it for every mcp/message request to the server,
 // before the server sees the request, and after the binding's own checks:
-// the server is registered and the request id is not in use.
+// the server is registered, the request id is not in use, and the server is
+// under its [WithMaxActiveRequests] limit.
 //
 // Return nil to admit the request; the server's handlers then read the
 // session with [AttributionFrom]. Return a [*SessionError], as
@@ -86,7 +99,7 @@ type ServerOption func(*hosted)
 // the server does not see the request, and the agent gets -32602 with the
 // error's message and the serverId, and the sessionId if the request has
 // one, as data. Any other error is a failure of the check rather than a
-// rejection, and the agent gets [ErrorCodeBackendFailed].
+// rejection, and the agent gets [acp.ErrorCodeInternalError].
 //
 // Rules can differ by request; a tool that works on a session's files needs
 // one, while discovery does not:
@@ -146,5 +159,5 @@ func (s *hosted) admitRequest(ctx context.Context, m message) error {
 		}
 		return &acp.RequestError{Code: acp.ErrorCodeInvalidParams, Message: rejected.Message, Data: data}
 	}
-	return &acp.RequestError{Code: ErrorCodeBackendFailed, Message: "MCP server admission check failed"}
+	return &acp.RequestError{Code: acp.ErrorCodeInternalError, Message: "MCP server admission check failed"}
 }
