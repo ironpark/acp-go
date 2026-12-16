@@ -3,6 +3,40 @@ import * as z from "zod/v4";
 type Fallback<Output> = () => Output;
 const skippedItem = Symbol("skippedItem");
 
+/**
+ * Parses `value` with `schema` for one of the helpers below. On success it
+ * returns the parsed value. On failure it adds the issues to `context` and
+ * returns `z.NEVER`, so the parse that called the helper reports them.
+ *
+ * It uses the schema's Standard Schema `validate` method instead of
+ * `safeParse`. The helpers only need the issues, and from zod 4.6 `validate`
+ * returns them without building a `ZodError`. This matters because these
+ * parses fail often, even for valid input. A union tries its variants in
+ * order, so every variant before the matching one fails.
+ */
+function parseNested<Schema extends z.ZodType>(
+  schema: Schema,
+  value: unknown,
+  context: z.core.$RefinementCtx,
+): z.output<Schema> {
+  const result = schema["~standard"].validate(value);
+  if (result instanceof Promise) {
+    // `validate` returns a promise when the schema is async or throws while
+    // parsing. The generated schemas never do either. Ignore the promise so
+    // it is not reported as an unhandled rejection, and call `parse`, which
+    // throws the same error synchronously.
+    result.catch(() => {});
+    return schema.parse(value);
+  }
+  if (!result.issues) return result.value;
+  for (const issue of result.issues) {
+    // zod reports its own issues through `validate`. They have every field of
+    // a raw issue except `input`, so add it back.
+    context.addIssue({ ...issue, input: value } as z.core.$ZodRawIssue);
+  }
+  return z.NEVER;
+}
+
 export function defaultOnError<Schema extends z.ZodType>(
   schema: Schema,
   fallback: Fallback<z.output<Schema>>,
@@ -71,6 +105,59 @@ export function excludeKnownTags<Schema extends z.ZodType>(
 }
 
 /**
+ * Returns the literal value that `option` requires for `key`, if it requires
+ * one. A tagged variant is an object with a literal for `key`, or an
+ * intersection with one, such as
+ * `zContentChunk.and(z.object({ sessionUpdate: z.literal("user_message_chunk") }))`.
+ */
+function literalTag(option: z.core.$ZodType, key: string): unknown {
+  if (option instanceof z.ZodIntersection) {
+    return (
+      literalTag(option.def.left, key) ?? literalTag(option.def.right, key)
+    );
+  }
+  if (option instanceof z.ZodObject) {
+    const field = option.shape[key];
+    if (field instanceof z.ZodLiteral) return field.value;
+  }
+  return undefined;
+}
+
+/**
+ * Returns a function that picks the schema to parse a value with, given the
+ * value's tag for `key`. The tag is `undefined` when the value has no string
+ * tag.
+ *
+ * zod tries a union's options in order, so a value is parsed against every
+ * option ahead of the one that matches. For a union, the picked schema keeps
+ * only the options that require the value's tag and the options that require
+ * no tag, in their original order. An option that requires a different tag
+ * can never match, so the result is the same as parsing with the whole union.
+ * A value without a string tag, or a schema that is not a union, is parsed
+ * with `schema` itself.
+ */
+function selectOptionsByTag(
+  schema: z.ZodType,
+  key: string,
+): (tag: string | undefined) => z.ZodType {
+  if (!(schema instanceof z.ZodUnion)) return () => schema;
+  const { options } = schema;
+  const tags = options.map((option) => literalTag(option, key));
+  const optionsFor = (tag: unknown) =>
+    z.union(
+      options.filter(
+        (_, index) => tags[index] === undefined || tags[index] === tag,
+      ),
+    );
+  const byTag = new Map<unknown, z.ZodType>();
+  for (const tag of tags) {
+    if (tag !== undefined) byTag.set(tag, optionsFor(tag));
+  }
+  const untagged = optionsFor(undefined);
+  return (tag) => (tag === undefined ? schema : (byTag.get(tag) ?? untagged));
+}
+
+/**
  * Restores the `unevaluatedProperties`/`additionalProperties: true` semantics
  * of an extensible union's custom catch-all variant, which the generated
  * object schemas drop: a custom variant's extra properties are its payload,
@@ -79,24 +166,21 @@ export function excludeKnownTags<Schema extends z.ZodType>(
  * invalid values salvaged to defaults — keep their parsed results; keys it
  * did NOT evaluate arrive raw, even ones a losing variant would have salvaged
  * (e.g. a malformed `_meta` on a custom multi-select item).
+ *
+ * A value is parsed only with the variants its tag can match, as described in
+ * `selectOptionsByTag`.
  */
 export function preserveCustomPayload<Schema extends z.ZodType>(
   schema: Schema,
   key: string,
   knownTags: ReadonlyArray<string>,
 ): z.ZodType<z.output<Schema>, z.input<Schema>> {
+  const selectOptions = selectOptionsByTag(schema, key);
   return z.unknown().transform((value, context): z.output<Schema> => {
-    const result = schema.safeParse(value);
-    if (!result.success) {
-      for (const issue of result.error.issues) {
-        // Finished issues carry everything a raw issue needs except `input`.
-        context.addIssue({ ...issue, input: value } as z.core.$ZodRawIssue);
-      }
-      return z.NEVER;
-    }
-
-    const output = result.data as Record<string, unknown>;
     const tag = stringTag(value, key);
+    const parsed = parseNested(selectOptions(tag), value, context);
+    if (parsed === z.NEVER) return z.NEVER;
+    const output = parsed as Record<string, unknown>;
     if (tag !== undefined && !knownTags.includes(tag)) {
       const raw = value as Record<string, unknown>;
       for (const [property, rawValue] of Object.entries(raw)) {
@@ -204,14 +288,7 @@ export function forbidKeys<Schema extends z.ZodType>(
         return z.NEVER;
       }
     }
-    const result = schema.safeParse(value);
-    if (!result.success) {
-      for (const issue of result.error.issues) {
-        context.addIssue({ ...issue, input: value } as z.core.$ZodRawIssue);
-      }
-      return z.NEVER;
-    }
-    return result.data;
+    return parseNested(schema, value, context);
   }) as unknown as z.ZodType<z.output<Schema>, z.input<Schema>>;
 }
 
@@ -260,14 +337,7 @@ export function untaggedFallback<Schema extends z.ZodType>(
         return z.NEVER;
       }
     }
-    const result = schema.safeParse(value);
-    if (!result.success) {
-      for (const issue of result.error.issues) {
-        context.addIssue({ ...issue, input: value } as z.core.$ZodRawIssue);
-      }
-      return z.NEVER;
-    }
-    return result.data;
+    return parseNested(schema, value, context);
   }) as unknown as z.ZodType<z.output<Schema>, z.input<Schema>>;
 }
 
@@ -338,14 +408,7 @@ export function exactlyOneByRequiredKeys<
       });
       return z.NEVER;
     }
-    const result = options[candidates[0]].safeParse(value);
-    if (!result.success) {
-      for (const issue of result.error.issues) {
-        context.addIssue({ ...issue, input: value } as z.core.$ZodRawIssue);
-      }
-      return z.NEVER;
-    }
-    return result.data as z.output<Options[number]>;
+    return parseNested(options[candidates[0]], value, context);
   }) as unknown as z.ZodType<
     z.output<Options[number]>,
     z.input<Options[number]>

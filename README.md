@@ -13,8 +13,8 @@ See the [official ACP documentation](https://agentclientprotocol.com/) for the p
 
 | Protocol | Schema version |
 | --- | --- |
-| ACP v1 | [`1.35.0`](https://github.com/agentclientprotocol/agent-client-protocol/blob/main/schema/v1/CHANGELOG.md) |
-| ACP v2 (preview) | [`2.0.0-beta.4`](https://github.com/agentclientprotocol/agent-client-protocol/blob/main/schema/v2/CHANGELOG.md) |
+| ACP v1 | [`1.38.0`](https://github.com/agentclientprotocol/agent-client-protocol/blob/main/schema/v1/CHANGELOG.md) |
+| ACP v2 (preview) | [`2.0.0-beta.7`](https://github.com/agentclientprotocol/agent-client-protocol/blob/main/schema/v2/CHANGELOG.md) |
 
 [Quick start](#quick-start) · [Packages](#packages) · [Examples](#examples) · [Documentation](#documentation)
 

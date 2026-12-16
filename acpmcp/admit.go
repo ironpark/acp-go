@@ -86,7 +86,7 @@ type ServerOption func(*hosted)
 // the server does not see the request, and the agent gets -32602 with the
 // error's message and the serverId, and the sessionId if the request has
 // one, as data. Any other error is a failure of the check rather than a
-// rejection, and the agent gets [ErrorCodeBackendFailed].
+// rejection, and the agent gets [acp.ErrorCodeInternalError].
 //
 // Rules can differ by request; a tool that works on a session's files needs
 // one, while discovery does not:
@@ -146,5 +146,5 @@ func (s *hosted) admitRequest(ctx context.Context, m message) error {
 		}
 		return &acp.RequestError{Code: acp.ErrorCodeInvalidParams, Message: rejected.Message, Data: data}
 	}
-	return &acp.RequestError{Code: ErrorCodeBackendFailed, Message: "MCP server admission check failed"}
+	return &acp.RequestError{Code: acp.ErrorCodeInternalError, Message: "MCP server admission check failed"}
 }

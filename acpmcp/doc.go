@@ -10,8 +10,8 @@
 // a subscription's events, come back to the agent under the same ids, and
 // cancelling the request's context cancels the ACP request and the tool
 // behind it. An MCP error is the response's error outcome, kept apart from
-// the outer ACP errors of the binding ([ErrorCodeServerUnavailable] and the
-// rest).
+// the outer ACP errors of the binding, such as [acp.ErrorCodeResourceNotFound]
+// for an unknown server.
 //
 // A request can name the ACP session and tool call it was sent for: the agent
 // puts them in the request's context with [WithAttribution], and a handler of

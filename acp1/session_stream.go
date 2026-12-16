@@ -247,6 +247,17 @@ func (s *SessionStream) SendCursor(ctx context.Context, id CursorID, anchor Curs
 	})
 }
 
+// SendRewound reports that the session was rewound to cursor: the client
+// removes everything after it, and the cursor and every cursor anchored to a
+// removed entity are no longer valid. Send it for every rewind, including one
+// the agent starts on its own, and for session/rewind before answering. Send
+// it only to a client that advertised the session.rewind capability.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+func (s *SessionStream) SendRewound(ctx context.Context, cursor CursorID) error {
+	return s.Send(ctx, schema.SessionUpdateSessionRewound{CursorID: cursor})
+}
+
 // SendConfigUpdate reports new values for the session's config options.
 func (s *SessionStream) SendConfigUpdate(ctx context.Context, options []SessionConfigOption) error {
 	return s.Send(ctx, schema.SessionUpdateConfigOptionUpdate{ConfigOptions: options})

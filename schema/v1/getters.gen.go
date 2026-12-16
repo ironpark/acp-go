@@ -67,6 +67,14 @@ func (x *AgentCapabilities) GetProviders() *ProvidersCapabilities {
 	return x.Providers
 }
 
+// GetQuota returns Quota, or nil if x is nil.
+func (x *AgentCapabilities) GetQuota() *QuotaCapabilities {
+	if x == nil {
+		return nil
+	}
+	return x.Quota
+}
+
 // GetLastModified returns the value of LastModified, or the zero value if x or LastModified is nil.
 func (x *Annotations) GetLastModified() string {
 	if x != nil && x.LastModified != nil {
@@ -274,6 +282,15 @@ func (x *ClientSessionCapabilities) GetCursors() SessionCursorsCapabilities {
 	return zero
 }
 
+// GetRewind returns the value of Rewind, or the zero value if x or Rewind is nil.
+func (x *ClientSessionCapabilities) GetRewind() SessionRewindCapabilities {
+	if x != nil && x.Rewind != nil {
+		return *x.Rewind
+	}
+	var zero SessionRewindCapabilities
+	return zero
+}
+
 // GetAnnotations returns Annotations, or nil if x is nil.
 func (x *ContentBlockAudio) GetAnnotations() *Annotations {
 	if x == nil {
@@ -419,6 +436,14 @@ func (x *CursorCapabilities) GetFork() *CursorForkCapabilities {
 		return nil
 	}
 	return x.Fork
+}
+
+// GetRewind returns Rewind, or nil if x is nil.
+func (x *CursorCapabilities) GetRewind() *CursorRewindCapabilities {
+	if x == nil {
+		return nil
+	}
+	return x.Rewind
 }
 
 // GetForm returns Form, or nil if x is nil.
@@ -1075,6 +1100,123 @@ func (x *ProxyNotification) GetParams() *ProxySuccessorNotification {
 		return nil
 	}
 	return x.Params
+}
+
+// GetLabel returns the value of Label, or the zero value if x or Label is nil.
+func (x *QuotaMeter) GetLabel() string {
+	if x != nil && x.Label != nil {
+		return *x.Label
+	}
+	var zero string
+	return zero
+}
+
+// GetUsedPercent returns the value of UsedPercent, or the zero value if x or UsedPercent is nil.
+func (x *QuotaMeter) GetUsedPercent() float64 {
+	if x != nil && x.UsedPercent != nil {
+		return *x.UsedPercent
+	}
+	var zero float64
+	return zero
+}
+
+// GetUsed returns the value of Used, or the zero value if x or Used is nil.
+func (x *QuotaMeter) GetUsed() float64 {
+	if x != nil && x.Used != nil {
+		return *x.Used
+	}
+	var zero float64
+	return zero
+}
+
+// GetLimit returns the value of Limit, or the zero value if x or Limit is nil.
+func (x *QuotaMeter) GetLimit() float64 {
+	if x != nil && x.Limit != nil {
+		return *x.Limit
+	}
+	var zero float64
+	return zero
+}
+
+// GetRemaining returns the value of Remaining, or the zero value if x or Remaining is nil.
+func (x *QuotaMeter) GetRemaining() float64 {
+	if x != nil && x.Remaining != nil {
+		return *x.Remaining
+	}
+	var zero float64
+	return zero
+}
+
+// GetUnit returns the value of Unit, or the zero value if x or Unit is nil.
+func (x *QuotaMeter) GetUnit() string {
+	if x != nil && x.Unit != nil {
+		return *x.Unit
+	}
+	var zero string
+	return zero
+}
+
+// GetWindow returns the value of Window, or the zero value if x or Window is nil.
+func (x *QuotaMeter) GetWindow() string {
+	if x != nil && x.Window != nil {
+		return *x.Window
+	}
+	var zero string
+	return zero
+}
+
+// GetResetsAt returns the value of ResetsAt, or the zero value if x or ResetsAt is nil.
+func (x *QuotaMeter) GetResetsAt() string {
+	if x != nil && x.ResetsAt != nil {
+		return *x.ResetsAt
+	}
+	var zero string
+	return zero
+}
+
+// GetStatus returns the value of Status, or the zero value if x or Status is nil.
+func (x *QuotaMeter) GetStatus() QuotaMeterStatus {
+	if x != nil && x.Status != nil {
+		return *x.Status
+	}
+	var zero QuotaMeterStatus
+	return zero
+}
+
+// GetLabel returns the value of Label, or the zero value if x or Label is nil.
+func (x *QuotaPool) GetLabel() string {
+	if x != nil && x.Label != nil {
+		return *x.Label
+	}
+	var zero string
+	return zero
+}
+
+// GetDescription returns the value of Description, or the zero value if x or Description is nil.
+func (x *QuotaPool) GetDescription() string {
+	if x != nil && x.Description != nil {
+		return *x.Description
+	}
+	var zero string
+	return zero
+}
+
+// GetURL returns the value of URL, or the zero value if x or URL is nil.
+func (x *QuotaPool) GetURL() string {
+	if x != nil && x.URL != nil {
+		return *x.URL
+	}
+	var zero string
+	return zero
+}
+
+// GetState returns the value of State, or the zero value if x or State is nil.
+func (x *QuotaPool) GetState() QuotaPoolState {
+	if x != nil && x.State != nil {
+		return *x.State
+	}
+	var zero QuotaPoolState
+	return zero
 }
 
 // GetLine returns the value of Line, or the zero value if x or Line is nil.

@@ -20,8 +20,9 @@ type ClientSideConnection struct {
 	conn   *jsonrpc.Connection
 	client Client
 
-	authStatus atomic.Pointer[AuthStatusResponse] // see AuthStatus
-	turns      acpconn.Turns[SessionID, SessionUpdate, *PromptResponse]
+	authStatus  atomic.Pointer[AuthStatusResponse]  // see AuthStatus
+	quotaStatus atomic.Pointer[QuotaStatusResponse] // see QuotaStatus
+	turns       acpconn.Turns[SessionID, SessionUpdate, *PromptResponse]
 }
 
 var _ Agent = (*ClientSideConnection)(nil)

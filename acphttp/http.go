@@ -50,17 +50,25 @@ const (
 	streamBuffer = 1024
 )
 
-// sessionScopedMethods are the requests on an existing session: their POSTs
-// carry Acp-Session-Id and their replies use the session stream. Requests that
+// sessionScopedMethods are the requests on a session that must be active on
+// the connection: their POSTs carry Acp-Session-Id and their replies use the
+// session stream, ordered after the session updates the agent sends before
+// answering (session/rewind sends session_rewound first). Requests that
 // create or attach a session (see reattachMethods) reply on the connection
-// stream, since the client need not have the session stream open yet. The wire names are
-// the same in every protocol version.
+// stream, since the client need not have the session stream open yet, and so
+// do the requests that may name a session that is not active, such as
+// session/set_title, session/status, session/delete and session/archive.
+// The wire names are the same in every protocol version; tool_call/cancel and
+// terminal/cancel exist only in v2.
 var sessionScopedMethods = map[string]bool{
 	"session/set_mode":          true,
 	"session/set_config_option": true,
 	"session/prompt":            true,
 	"session/cancel":            true,
 	"session/close":             true,
+	"session/rewind":            true,
+	"tool_call/cancel":          true,
+	"terminal/cancel":           true,
 }
 
 const initializeMethod = "initialize"

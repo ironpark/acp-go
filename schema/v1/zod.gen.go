@@ -167,6 +167,10 @@ var (
 		zodRefPlanRemoved,
 		zodObject_82170b70,
 	}}
+	zodIntersection_d1af9feb = &zod.Rule{Kind: zod.KindIntersection, Members: []*zod.Rule{
+		zodRefSessionRewound,
+		zodObject_45f19c82,
+	}}
 	zodIntersection_d217472e = &zod.Rule{Kind: zod.KindIntersection, Members: []*zod.Rule{
 		zodRefPlan,
 		zodObject_de691a20,
@@ -232,6 +236,7 @@ var (
 	zodLiteral_21650fd5                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"text"`)}
 	zodLiteral_230368a7                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"pending"`)}
 	zodLiteral_23a9081c                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"items"`)}
+	zodLiteral_2855d881                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"warning"`)}
 	zodLiteral_2d5302af                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"image"`)}
 	zodLiteral_2e649e65                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"end_turn"`)}
 	zodLiteral_3138d618                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"cancelled"`)}
@@ -270,6 +275,7 @@ var (
 	zodLiteral_f930e854                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"session"`)}
 	zodLiteral_f9fdd3b3                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"prompt_suggestions_update"`)}
 	zodLiteral_fcfe80d5                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"current_mode_update"`)}
+	zodLiteral_fdfd7a62                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"session_rewound"`)}
 	zodMaxGteInt_09783036              = &zod.Rule{Kind: zod.KindMax, Inner: zodGteInt_1095e09f, Value: jsontext.Value(`4294967295`)}
 	zodMaxMinInt_423fd9b1              = &zod.Rule{Kind: zod.KindMax, Inner: zodMinInt_0ddc91d5, Value: jsontext.Value(`2147483647`)}
 	zodMinInt_0ddc91d5                 = &zod.Rule{Kind: zod.KindMin, Inner: &zod.Rule{Kind: zod.KindInt}, Value: jsontext.Value(`-2147483648`)}
@@ -334,8 +340,13 @@ var (
 	zodObject_2d3e2ee4 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "type", Schema: zodLiteral_4ac8862e}}}
 	zodObject_32f49320 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "type", Schema: zodLiteral_2d5302af}}}
 	zodObject_332ea74c = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "sessionUpdate", Schema: zodLiteral_be3cbb93}}}
+	zodObject_387237f8 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "pools", Schema: zodRequiredCatchSkipArrayRef_2b9c82f2},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
+	}}
 	zodObject_3b1454a8 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "sessionUpdate", Schema: zodLiteral_17c2ea33}}}
 	zodObject_448ef957 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "sessionUpdate", Schema: zodLiteral_0382870b}}}
+	zodObject_45f19c82 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "sessionUpdate", Schema: zodLiteral_fdfd7a62}}}
 	zodObject_4a6cde53 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "type", Schema: zodLiteral_5c1c19d9}}}
 	zodObject_4d88ef68 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "type", Schema: zodLiteral_f930e854}}}
 	zodObject_5791bde8 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
@@ -473,6 +484,7 @@ var (
 	zodRefPromptSuggestionsUpdate         = &zod.Rule{Kind: zod.KindRef, Ref: "zPromptSuggestionsUpdate"}
 	zodRefProtocolVersion                 = &zod.Rule{Kind: zod.KindRef, Ref: "zProtocolVersion"}
 	zodRefProviderId                      = &zod.Rule{Kind: zod.KindRef, Ref: "zProviderId"}
+	zodRefQuotaPool                       = &zod.Rule{Kind: zod.KindRef, Ref: "zQuotaPool"}
 	zodRefRequestId                       = &zod.Rule{Kind: zod.KindRef, Ref: "zRequestId"}
 	zodRefRequiresActionStateUpdate       = &zod.Rule{Kind: zod.KindRef, Ref: "zRequiresActionStateUpdate"}
 	zodRefResourceLink                    = &zod.Rule{Kind: zod.KindRef, Ref: "zResourceLink"}
@@ -489,6 +501,7 @@ var (
 	zodRefSessionModeId                   = &zod.Rule{Kind: zod.KindRef, Ref: "zSessionModeId"}
 	zodRefSessionModeState                = &zod.Rule{Kind: zod.KindRef, Ref: "zSessionModeState"}
 	zodRefSessionReference                = &zod.Rule{Kind: zod.KindRef, Ref: "zSessionReference"}
+	zodRefSessionRewound                  = &zod.Rule{Kind: zod.KindRef, Ref: "zSessionRewound"}
 	zodRefStringMultiSelectItems          = &zod.Rule{Kind: zod.KindRef, Ref: "zStringMultiSelectItems"}
 	zodRefStringPropertySchema            = &zod.Rule{Kind: zod.KindRef, Ref: "zStringPropertySchema"}
 	zodRefSubagentUpdate                  = &zod.Rule{Kind: zod.KindRef, Ref: "zSubagentUpdate"}
@@ -506,12 +519,14 @@ var (
 	zodRefUnknownStateUpdate              = &zod.Rule{Kind: zod.KindRef, Ref: "zUnknownStateUpdate"}
 	zodRefUsage                           = &zod.Rule{Kind: zod.KindRef, Ref: "zUsage"}
 	zodRefUsageUpdate                     = &zod.Rule{Kind: zod.KindRef, Ref: "zUsageUpdate"}
+	zodRequiredCatchSkipArrayRef_2b9c82f2 = &zod.Rule{Kind: zod.KindRequiredCatch, Inner: zodSkipArrayRef_a0735c8f, Value: jsontext.Value(`[]`)}
 	zodRequiredCatchSkipArrayRef_7d2d0497 = &zod.Rule{Kind: zod.KindRequiredCatch, Inner: zodSkipArrayRef_6b618e0b, Value: jsontext.Value(`[]`)}
 	zodRequiredCatchSkipArrayRef_c0f9914f = &zod.Rule{Kind: zod.KindRequiredCatch, Inner: zodSkipArrayRef_e7dac6bd, Value: jsontext.Value(`[]`)}
 	zodReservedTagsObject_41e8daf0        = &zod.Rule{Kind: zod.KindReservedTags, Inner: zodObject_a446827c, Tag: "type", Tags: []string{"boolean"}}
 	zodSkipArrayRef_3b474242              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefToolCallLocation}
 	zodSkipArrayRef_45e04498              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefAuthAccount}
 	zodSkipArrayRef_6b618e0b              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefPlanEntry}
+	zodSkipArrayRef_a0735c8f              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefQuotaPool}
 	zodSkipArrayRef_d9277e0a              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefToolCallContent}
 	zodSkipArrayRef_e7dac6bd              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefSessionConfigOption}
 	zodSkipArrayRef_fb668b22              = &zod.Rule{Kind: zod.KindSkipArray, Inner: zodRefContentBlock}
@@ -541,6 +556,7 @@ var zodSchemas = zod.Link(zod.Registry{
 		{Name: "sessionCapabilities", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindDefault, Inner: &zod.Rule{Kind: zod.KindOptional, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zSessionCapabilities"}}, Value: jsontext.Value(`{}`)}, Value: jsontext.Value(`{}`)}},
 		{Name: "auth", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindDefault, Inner: &zod.Rule{Kind: zod.KindOptional, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zAgentAuthCapabilities"}}, Value: jsontext.Value(`{}`)}, Value: jsontext.Value(`{}`)}},
 		{Name: "providers", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zProvidersCapabilities"}}}},
+		{Name: "quota", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zQuotaCapabilities"}}}},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
 	"zAgentNotification": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
@@ -549,6 +565,7 @@ var zodSchemas = zod.Link(zod.Registry{
 			&zod.Rule{Kind: zod.KindRef, Ref: "zSessionNotification"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zCompleteElicitationNotification"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zAuthStatusUpdateNotification"},
+			&zod.Rule{Kind: zod.KindRef, Ref: "zQuotaStatusUpdateNotification"},
 			zodRefExtNotification,
 		}}}},
 	}},
@@ -580,11 +597,13 @@ var zodSchemas = zod.Link(zod.Registry{
 				&zod.Rule{Kind: zod.KindRef, Ref: "zDisableProviderResponse"},
 				&zod.Rule{Kind: zod.KindRef, Ref: "zLogoutResponse"},
 				&zod.Rule{Kind: zod.KindRef, Ref: "zAuthStatusResponse"},
+				&zod.Rule{Kind: zod.KindRef, Ref: "zQuotaStatusResponse"},
 				&zod.Rule{Kind: zod.KindRef, Ref: "zNewSessionResponse"},
 				&zod.Rule{Kind: zod.KindRef, Ref: "zLoadSessionResponse"},
 				&zod.Rule{Kind: zod.KindRef, Ref: "zListSessionsResponse"},
 				&zod.Rule{Kind: zod.KindRef, Ref: "zDeleteSessionResponse"},
 				&zod.Rule{Kind: zod.KindRef, Ref: "zForkSessionResponse"},
+				&zod.Rule{Kind: zod.KindRef, Ref: "zRewindSessionResponse"},
 				&zod.Rule{Kind: zod.KindRef, Ref: "zArchiveSessionResponse"},
 				&zod.Rule{Kind: zod.KindRef, Ref: "zUnarchiveSessionResponse"},
 				&zod.Rule{Kind: zod.KindRef, Ref: "zSessionStatusResponse"},
@@ -720,11 +739,13 @@ var zodSchemas = zod.Link(zod.Registry{
 			&zod.Rule{Kind: zod.KindRef, Ref: "zDisableProviderRequest"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zLogoutRequest"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zAuthStatusRequest"},
+			&zod.Rule{Kind: zod.KindRef, Ref: "zQuotaStatusRequest"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zNewSessionRequest"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zLoadSessionRequest"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zListSessionsRequest"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zDeleteSessionRequest"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zForkSessionRequest"},
+			&zod.Rule{Kind: zod.KindRef, Ref: "zRewindSessionRequest"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zArchiveSessionRequest"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zUnarchiveSessionRequest"},
 			&zod.Rule{Kind: zod.KindRef, Ref: "zSessionStatusRequest"},
@@ -763,6 +784,7 @@ var zodSchemas = zod.Link(zod.Registry{
 		{Name: "notices", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zNoticeCapabilities"}}}},
 		{Name: "promptSuggestions", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zPromptSuggestionsCapabilities"}}}},
 		{Name: "cursors", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zSessionCursorsCapabilities"}}}},
+		{Name: "rewind", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zSessionRewindCapabilities"}}}},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
 	"zCloseSessionRequest":    zodObject_224974ec,
@@ -888,6 +910,7 @@ var zodSchemas = zod.Link(zod.Registry{
 	}},
 	"zCursorCapabilities": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "fork", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zCursorForkCapabilities"}}}},
+		{Name: "rewind", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zCursorRewindCapabilities"}}}},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
 	"zCursorCompactionAnchor": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
@@ -902,6 +925,7 @@ var zodSchemas = zod.Link(zod.Registry{
 		{Name: "position", Schema: zodRefCursorAnchorPosition},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
+	"zCursorRewindCapabilities": zodObject_d1186e2e,
 	"zCursorToolCallAnchor": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "toolCallId", Schema: zodRefToolCallId},
 		{Name: "position", Schema: zodRefCursorAnchorPosition},
@@ -1005,6 +1029,8 @@ var zodSchemas = zod.Link(zod.Registry{
 		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`-32800`)},
 		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`-32000`)},
 		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`-32002`)},
+		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`-32003`)},
+		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`-32004`)},
 		zodMaxMinInt_423fd9b1,
 	}},
 	"zErrorStopReason": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "error", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: zodRefError}}}}},
@@ -1222,7 +1248,7 @@ var zodSchemas = zod.Link(zod.Registry{
 	"zNoticeCapabilities": zodRecordUnknown_2330b53d,
 	"zNoticeSeverity": &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
 		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"info"`)},
-		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"warning"`)},
+		zodLiteral_2855d881,
 		zodLiteral_20267d47,
 		&zod.Rule{Kind: zod.KindString},
 	}},
@@ -1365,6 +1391,46 @@ var zodSchemas = zod.Link(zod.Registry{
 	"zProxySuccessorNotification": zodObject_de44f442,
 	"zProxySuccessorRequest":      zodObject_de44f442,
 	"zProxySuccessorResponse":     &zod.Rule{Kind: zod.KindUnknown},
+	"zQuotaCapabilities":          zodObject_d1186e2e,
+	"zQuotaMeter": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "meterId", Schema: &zod.Rule{Kind: zod.KindRef, Ref: "zQuotaMeterId"}},
+		{Name: "label", Schema: zodCatchNullishString_3d5fc11d},
+		{Name: "usedPercent", Schema: zodCatchNullishNumber_dd7e4aff},
+		{Name: "used", Schema: zodCatchNullishNumber_dd7e4aff},
+		{Name: "limit", Schema: zodCatchNullishNumber_dd7e4aff},
+		{Name: "remaining", Schema: zodCatchNullishNumber_dd7e4aff},
+		{Name: "unit", Schema: zodCatchNullishString_3d5fc11d},
+		{Name: "window", Schema: zodCatchNullishString_3d5fc11d},
+		{Name: "resetsAt", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindDateTime, Offset: true}}}},
+		{Name: "status", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zQuotaMeterStatus"}}}},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
+	}},
+	"zQuotaMeterId": &zod.Rule{Kind: zod.KindString},
+	"zQuotaMeterStatus": &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
+		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"ok"`)},
+		zodLiteral_2855d881,
+		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"exceeded"`)},
+		&zod.Rule{Kind: zod.KindString},
+	}},
+	"zQuotaPool": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "poolId", Schema: &zod.Rule{Kind: zod.KindRef, Ref: "zQuotaPoolId"}},
+		{Name: "label", Schema: zodCatchNullishString_3d5fc11d},
+		{Name: "description", Schema: zodCatchNullishString_3d5fc11d},
+		{Name: "url", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindURL}}}},
+		{Name: "state", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zQuotaPoolState"}}}},
+		{Name: "meters", Schema: &zod.Rule{Kind: zod.KindRequiredCatch, Inner: &zod.Rule{Kind: zod.KindSkipArray, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zQuotaMeter"}}, Value: jsontext.Value(`[]`)}},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
+	}},
+	"zQuotaPoolId": &zod.Rule{Kind: zod.KindString},
+	"zQuotaPoolState": &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
+		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"available"`)},
+		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"exhausted"`)},
+		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"unavailable"`)},
+		&zod.Rule{Kind: zod.KindString},
+	}},
+	"zQuotaStatusRequest":            zodObject_d1186e2e,
+	"zQuotaStatusResponse":           zodObject_387237f8,
+	"zQuotaStatusUpdateNotification": zodObject_387237f8,
 	"zReadTextFileRequest": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "sessionId", Schema: zodRefSessionId},
 		{Name: "path", Schema: &zod.Rule{Kind: zod.KindString}},
@@ -1417,6 +1483,12 @@ var zodSchemas = zod.Link(zod.Registry{
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
 	"zResumeSessionResponse": zodObject_7d87500f,
+	"zRewindSessionRequest": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "sessionId", Schema: zodRefSessionId},
+		{Name: "cursorId", Schema: zodRefCursorId},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
+	}},
+	"zRewindSessionResponse": zodObject_d1186e2e,
 	"zRole": &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
 		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"assistant"`)},
 		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"user"`)},
@@ -1565,6 +1637,11 @@ var zodSchemas = zod.Link(zod.Registry{
 	"zSessionOptionsResponse":    zodObject_7d87500f,
 	"zSessionReference":          zodObject_224974ec,
 	"zSessionResumeCapabilities": zodObject_d1186e2e,
+	"zSessionRewindCapabilities": zodRecordUnknown_2330b53d,
+	"zSessionRewound": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "cursorId", Schema: zodRefCursorId},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
+	}},
 	"zSessionStatus": &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
 		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"open"`)},
 		&zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"saved"`)},
@@ -1617,10 +1694,11 @@ var zodSchemas = zod.Link(zod.Registry{
 		zodIntersection_bf527b4c,
 		zodIntersection_accc9235,
 		zodIntersection_98b43b75,
+		zodIntersection_d1af9feb,
 		zodIntersection_ebb1e5a0,
 		zodIntersection_67dec401,
 		zodIntersection_5db84867,
-	}}, Tag: "sessionUpdate", Tags: []string{"user_message_chunk", "agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update", "plan", "plan_update", "plan_removed", "available_commands_update", "current_mode_update", "config_option_update", "session_info_update", "usage_update", "notice", "compaction_update", "compaction_summary_chunk", "prompt_suggestions_update", "cursor_update", "subagent_update", "session_message", "session_message_chunk"}},
+	}}, Tag: "sessionUpdate", Tags: []string{"user_message_chunk", "agent_message_chunk", "agent_thought_chunk", "tool_call", "tool_call_update", "plan", "plan_update", "plan_removed", "available_commands_update", "current_mode_update", "config_option_update", "session_info_update", "usage_update", "notice", "compaction_update", "compaction_summary_chunk", "prompt_suggestions_update", "cursor_update", "session_rewound", "subagent_update", "session_message", "session_message_chunk"}},
 	"zSetProviderRequest": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "providerId", Schema: zodRefProviderId},
 		{Name: "apiType", Schema: zodRefLlmProtocol},
@@ -1863,6 +1941,7 @@ var zodSchemas = zod.Link(zod.Registry{
 	"zSessionMessage&sessionUpdate=\"session_message\"":                    zodIntersection_67dec401,
 	"zSessionMessageChunk&sessionUpdate=\"session_message_chunk\"":         zodIntersection_5db84867,
 	"zSessionReference&type=\"session\"":                                   zodIntersection_39d4d486,
+	"zSessionRewound&sessionUpdate=\"session_rewound\"":                    zodIntersection_d1af9feb,
 	"zStringMultiSelectItems&type=\"string\"":                              zodIntersection_5b712eae,
 	"zStringPropertySchema&type=\"string\"":                                zodIntersection_9d074c44,
 	"zSubagentUpdate&sessionUpdate=\"subagent_update\"":                    zodIntersection_ebb1e5a0,
@@ -1924,6 +2003,7 @@ var zodTypes = map[reflect.Type]string{
 	reflect.TypeFor[CursorForkCapabilities]():                       "zCursorForkCapabilities",
 	reflect.TypeFor[CursorID]():                                     "zCursorId",
 	reflect.TypeFor[CursorMessageAnchor]():                          "zCursorMessageAnchor",
+	reflect.TypeFor[CursorRewindCapabilities]():                     "zCursorRewindCapabilities",
 	reflect.TypeFor[DeleteSessionRequest]():                         "zDeleteSessionRequest",
 	reflect.TypeFor[DeleteSessionResponse]():                        "zDeleteSessionResponse",
 	reflect.TypeFor[DisableProviderRequest]():                       "zDisableProviderRequest",
@@ -2009,6 +2089,16 @@ var zodTypes = map[reflect.Type]string{
 	reflect.TypeFor[ProxyResponse]():                                "zProxyResponse",
 	reflect.TypeFor[ProxySuccessorNotification]():                   "zProxySuccessorNotification",
 	reflect.TypeFor[ProxySuccessorRequest]():                        "zProxySuccessorRequest",
+	reflect.TypeFor[QuotaCapabilities]():                            "zQuotaCapabilities",
+	reflect.TypeFor[QuotaMeter]():                                   "zQuotaMeter",
+	reflect.TypeFor[QuotaMeterID]():                                 "zQuotaMeterId",
+	reflect.TypeFor[QuotaMeterStatus]():                             "zQuotaMeterStatus",
+	reflect.TypeFor[QuotaPool]():                                    "zQuotaPool",
+	reflect.TypeFor[QuotaPoolID]():                                  "zQuotaPoolId",
+	reflect.TypeFor[QuotaPoolState]():                               "zQuotaPoolState",
+	reflect.TypeFor[QuotaStatusRequest]():                           "zQuotaStatusRequest",
+	reflect.TypeFor[QuotaStatusResponse]():                          "zQuotaStatusResponse",
+	reflect.TypeFor[QuotaStatusUpdateNotification]():                "zQuotaStatusUpdateNotification",
 	reflect.TypeFor[ReadTextFileRequest]():                          "zReadTextFileRequest",
 	reflect.TypeFor[ReadTextFileResponse]():                         "zReadTextFileResponse",
 	reflect.TypeFor[ReleaseTerminalRequest]():                       "zReleaseTerminalRequest",
@@ -2019,6 +2109,8 @@ var zodTypes = map[reflect.Type]string{
 	reflect.TypeFor[RequestPermissionResponse]():                    "zRequestPermissionResponse",
 	reflect.TypeFor[ResumeSessionRequest]():                         "zResumeSessionRequest",
 	reflect.TypeFor[ResumeSessionResponse]():                        "zResumeSessionResponse",
+	reflect.TypeFor[RewindSessionRequest]():                         "zRewindSessionRequest",
+	reflect.TypeFor[RewindSessionResponse]():                        "zRewindSessionResponse",
 	reflect.TypeFor[Role]():                                         "zRole",
 	reflect.TypeFor[SessionAdditionalDirectoriesCapabilities]():     "zSessionAdditionalDirectoriesCapabilities",
 	reflect.TypeFor[SessionArchiveCapabilities]():                   "zSessionArchiveCapabilities",
@@ -2130,6 +2222,7 @@ var zodTypes = map[reflect.Type]string{
 	reflect.TypeFor[SessionUpdateSessionMessage]():                  "zSessionMessage&sessionUpdate=\"session_message\"",
 	reflect.TypeFor[SessionUpdateSessionMessageChunk]():             "zSessionMessageChunk&sessionUpdate=\"session_message_chunk\"",
 	reflect.TypeFor[ToolCallContentSession]():                       "zSessionReference&type=\"session\"",
+	reflect.TypeFor[SessionUpdateSessionRewound]():                  "zSessionRewound&sessionUpdate=\"session_rewound\"",
 	reflect.TypeFor[MultiSelectItemsString]():                       "zStringMultiSelectItems&type=\"string\"",
 	reflect.TypeFor[ElicitationPropertySchemaString]():              "zStringPropertySchema&type=\"string\"",
 	reflect.TypeFor[SessionUpdateSubagentUpdate]():                  "zSubagentUpdate&sessionUpdate=\"subagent_update\"",
@@ -2197,6 +2290,7 @@ var validated = json.WithUnmarshalers(json.JoinUnmarshalers(
 	zod.Unmarshaler[CursorForkCapabilities](zodSchemas, "zCursorForkCapabilities"),
 	zod.Unmarshaler[CursorID](zodSchemas, "zCursorId"),
 	zod.Unmarshaler[CursorMessageAnchor](zodSchemas, "zCursorMessageAnchor"),
+	zod.Unmarshaler[CursorRewindCapabilities](zodSchemas, "zCursorRewindCapabilities"),
 	zod.Unmarshaler[DeleteSessionRequest](zodSchemas, "zDeleteSessionRequest"),
 	zod.Unmarshaler[DeleteSessionResponse](zodSchemas, "zDeleteSessionResponse"),
 	zod.Unmarshaler[DisableProviderRequest](zodSchemas, "zDisableProviderRequest"),
@@ -2282,6 +2376,16 @@ var validated = json.WithUnmarshalers(json.JoinUnmarshalers(
 	zod.Unmarshaler[ProxyResponse](zodSchemas, "zProxyResponse"),
 	zod.Unmarshaler[ProxySuccessorNotification](zodSchemas, "zProxySuccessorNotification"),
 	zod.Unmarshaler[ProxySuccessorRequest](zodSchemas, "zProxySuccessorRequest"),
+	zod.Unmarshaler[QuotaCapabilities](zodSchemas, "zQuotaCapabilities"),
+	zod.Unmarshaler[QuotaMeter](zodSchemas, "zQuotaMeter"),
+	zod.Unmarshaler[QuotaMeterID](zodSchemas, "zQuotaMeterId"),
+	zod.Unmarshaler[QuotaMeterStatus](zodSchemas, "zQuotaMeterStatus"),
+	zod.Unmarshaler[QuotaPool](zodSchemas, "zQuotaPool"),
+	zod.Unmarshaler[QuotaPoolID](zodSchemas, "zQuotaPoolId"),
+	zod.Unmarshaler[QuotaPoolState](zodSchemas, "zQuotaPoolState"),
+	zod.Unmarshaler[QuotaStatusRequest](zodSchemas, "zQuotaStatusRequest"),
+	zod.Unmarshaler[QuotaStatusResponse](zodSchemas, "zQuotaStatusResponse"),
+	zod.Unmarshaler[QuotaStatusUpdateNotification](zodSchemas, "zQuotaStatusUpdateNotification"),
 	zod.Unmarshaler[ReadTextFileRequest](zodSchemas, "zReadTextFileRequest"),
 	zod.Unmarshaler[ReadTextFileResponse](zodSchemas, "zReadTextFileResponse"),
 	zod.Unmarshaler[ReleaseTerminalRequest](zodSchemas, "zReleaseTerminalRequest"),
@@ -2292,6 +2396,8 @@ var validated = json.WithUnmarshalers(json.JoinUnmarshalers(
 	zod.Unmarshaler[RequestPermissionResponse](zodSchemas, "zRequestPermissionResponse"),
 	zod.Unmarshaler[ResumeSessionRequest](zodSchemas, "zResumeSessionRequest"),
 	zod.Unmarshaler[ResumeSessionResponse](zodSchemas, "zResumeSessionResponse"),
+	zod.Unmarshaler[RewindSessionRequest](zodSchemas, "zRewindSessionRequest"),
+	zod.Unmarshaler[RewindSessionResponse](zodSchemas, "zRewindSessionResponse"),
 	zod.Unmarshaler[Role](zodSchemas, "zRole"),
 	zod.Unmarshaler[SessionAdditionalDirectoriesCapabilities](zodSchemas, "zSessionAdditionalDirectoriesCapabilities"),
 	zod.Unmarshaler[SessionArchiveCapabilities](zodSchemas, "zSessionArchiveCapabilities"),
@@ -2403,6 +2509,7 @@ var validated = json.WithUnmarshalers(json.JoinUnmarshalers(
 	zod.Unmarshaler[SessionUpdateSessionMessage](zodSchemas, "zSessionMessage&sessionUpdate=\"session_message\""),
 	zod.Unmarshaler[SessionUpdateSessionMessageChunk](zodSchemas, "zSessionMessageChunk&sessionUpdate=\"session_message_chunk\""),
 	zod.Unmarshaler[ToolCallContentSession](zodSchemas, "zSessionReference&type=\"session\""),
+	zod.Unmarshaler[SessionUpdateSessionRewound](zodSchemas, "zSessionRewound&sessionUpdate=\"session_rewound\""),
 	zod.Unmarshaler[MultiSelectItemsString](zodSchemas, "zStringMultiSelectItems&type=\"string\""),
 	zod.Unmarshaler[ElicitationPropertySchemaString](zodSchemas, "zStringPropertySchema&type=\"string\""),
 	zod.Unmarshaler[SessionUpdateSubagentUpdate](zodSchemas, "zSubagentUpdate&sessionUpdate=\"subagent_update\""),

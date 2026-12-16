@@ -83,11 +83,52 @@ type SessionDeleter interface {
 
 // SessionForker handles session/fork.
 //
+// With a cursorId, the new session's history is the source session's history
+// before that session cursor. Refuse with [acp.InvalidParams] a cursorId the agent
+// did not announce on the source session, no longer accepts, or whose
+// capabilities do not include fork; do not fork at another position then.
+// Without a cursorId the agent picks the position: fork at the latest one it
+// can, and do not refuse the request only because it has no cursorId. The
+// agent may refuse it while a prompt turn runs on the source session.
+//
+// To a client that advertises session.cursors, announce a cursor for the end
+// of the session, with capabilities.fork and anchored after its last entity,
+// each time a prompt turn ends (before the session/prompt response) and at the
+// end of a replay. The new session inherits none of the source's cursors, and
+// the response carries none of the copied history: a client that shows it
+// calls session/load, so an agent that advertises fork also advertises
+// loadSession.
+//
 // [CapabilitiesOf] advertises it with the `sessionCapabilities.fork` agent capability.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type SessionForker interface {
 	ForkSession(ctx context.Context, params *ForkSessionRequest) (*ForkSessionResponse, error)
+}
+
+// SessionRewinder handles session/rewind. No agent capability advertises it:
+// each session cursor the client may rewind to carries capabilities.rewind,
+// which the agent advertises, along with the session_rewound update, only to a
+// client that advertises session.rewind.
+//
+// Remove the session's history after the position of the cursor cursorId
+// names; the session keeps its id and the history before it. A rewind starts
+// no work and does not restore files. Refuse with [acp.InvalidParams] a
+// cursorId the agent did not announce on the session, no longer accepts, or
+// whose capabilities do not include rewind. When a prompt turn runs on
+// the session, cancel it as session/cancel would, then rewind, and stop
+// background work the removed history started.
+//
+// Send session_rewound before the response, on every connection where the
+// session is active. It invalidates the cursor it names and every cursor
+// anchored to a removed entity; send no cursor_update for them and no update
+// for a removed entity. A rewind the agent starts on its own, such as for an
+// undo command, sends the same update; avoid one for a client without
+// session.rewind.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+type SessionRewinder interface {
+	RewindSession(ctx context.Context, params *RewindSessionRequest) (*RewindSessionResponse, error)
 }
 
 // SessionResumer handles session/resume, continuing a session without
@@ -149,9 +190,17 @@ type SessionOptionsReader interface {
 // SessionTitleSetter handles session/set_title. Agents report titles through
 // session/list and session_info_update without it; it lets the client set one.
 //
-// [CapabilitiesOf] advertises it with the `sessionCapabilities.title` agent capability.
+// The session does not have to be active on the connection, so a client can
+// rename one it found through session/list; refuse a session that does not
+// exist with [acp.SessionNotFound]. Answer once the title is stored, with the
+// title stored, which may be normalized, for example trimmed or truncated.
+// Refuse a title the agent does not accept with [acp.InvalidParams] and a
+// message saying why; a title empty after normalization is always refused.
+// After a successful answer, do not replace the title with a generated one,
+// and drop one being generated. The request may arrive during a turn and does
+// not affect it.
 //
-// Experimental: not part of the spec yet; it may change or be removed.
+// [CapabilitiesOf] advertises it with the `sessionCapabilities.title` agent capability.
 type SessionTitleSetter interface {
 	SetSessionTitle(ctx context.Context, params *SetSessionTitleRequest) (*SetSessionTitleResponse, error)
 }
@@ -159,11 +208,29 @@ type SessionTitleSetter interface {
 // AuthStatusReader handles auth/status. An agent that advertises it may also
 // send the auth/status_update notification whenever the status changes.
 //
-// [CapabilitiesOf] advertises it with the `auth.status` agent capability.
+// A client may send auth/status at any time after initialize. Answering must
+// not change agent state and must not fail with [acp.AuthRequired]. When a
+// check would take long, answer [AuthStateUnknown] and send auth/status_update
+// once it completes.
 //
-// Experimental: not part of the spec yet; it may change or be removed.
+// [CapabilitiesOf] advertises it with the `auth.status` agent capability.
 type AuthStatusReader interface {
 	GetAuthStatus(ctx context.Context, params *AuthStatusRequest) (*AuthStatusResponse, error)
+}
+
+// QuotaStatusReader handles quota/status. An agent that advertises it may also
+// send the quota/status_update notification whenever its quota data changes.
+//
+// Answer with every quota pool the agent knows about, in display order, or an
+// empty Pools when it has none. The snapshot must be at least as recent as the
+// last quota/status_update sent on the connection. Report only what the
+// provider reports; never make up a value.
+//
+// [CapabilitiesOf] advertises it with the `quota` agent capability.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+type QuotaStatusReader interface {
+	GetQuotaStatus(ctx context.Context, params *QuotaStatusRequest) (*QuotaStatusResponse, error)
 }
 
 // SessionModeSetter handles session/set_mode.
@@ -290,9 +357,24 @@ type MCPProvider interface {
 // AuthStatusListener receives auth/status_update, which an agent advertising
 // auth.status sends when its authentication status changes.
 //
-// Experimental: not part of the spec yet; it may change or be removed.
+// Each notification is a complete snapshot that replaces the status held for
+// the whole connection. Treat a state you do not recognize as
+// [AuthStateUnknown]. Accounts are for display only: do not decide from them
+// whether to sign in, and do not log their names, emails or organizations.
 type AuthStatusListener interface {
 	AuthStatusUpdate(ctx context.Context, params *AuthStatusUpdateNotification) error
+}
+
+// QuotaStatusListener receives quota/status_update, which an agent advertising
+// quota sends when the quota data it holds changes.
+//
+// Each notification is a complete snapshot that replaces the one held for the
+// whole connection; a pool or meter missing from it no longer applies. Agents
+// never replay it, so call quota/status on a new connection.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+type QuotaStatusListener interface {
+	QuotaStatusUpdate(ctx context.Context, params *QuotaStatusUpdateNotification) error
 }
 
 // ElicitationHandler handles elicitation/create and the elicitation/complete
@@ -408,6 +490,15 @@ func (c *ClientSideConnection) ForkSession(ctx context.Context, params *ForkSess
 	return acpconn.Call[ForkSessionResponse](ctx, c.conn, schema.AgentMethodsSessionFork, params)
 }
 
+// RewindSession removes a session's history after a session cursor that
+// advertises capabilities.rewind. The session_rewound update arrives before
+// the response.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+func (c *ClientSideConnection) RewindSession(ctx context.Context, params *RewindSessionRequest) (*RewindSessionResponse, error) {
+	return acpconn.Call[RewindSessionResponse](ctx, c.conn, schema.AgentMethodsSessionRewind, params)
+}
+
 // ResumeSession continues a session without replaying its history.
 func (c *ClientSideConnection) ResumeSession(ctx context.Context, params *ResumeSessionRequest) (*ResumeSessionResponse, error) {
 	return acpconn.Call[ResumeSessionResponse](ctx, c.conn, schema.AgentMethodsSessionResume, params)
@@ -452,8 +543,6 @@ func (c *ClientSideConnection) GetSessionOptions(ctx context.Context, params *Se
 
 // SetSessionTitle renames a session. The response carries the title the agent
 // stored, which may be normalized; display that one.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 func (c *ClientSideConnection) SetSessionTitle(ctx context.Context, params *SetSessionTitleRequest) (*SetSessionTitleResponse, error) {
 	return acpconn.Call[SetSessionTitleResponse](ctx, c.conn, schema.AgentMethodsSessionSetTitle, params)
 }
@@ -461,10 +550,17 @@ func (c *ClientSideConnection) SetSessionTitle(ctx context.Context, params *SetS
 // GetAuthStatus reports whether the agent can start sessions without the user
 // signing in first, and the accounts it has configured.
 // [ClientSideConnection.AuthStatus] keeps the answer.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 func (c *ClientSideConnection) GetAuthStatus(ctx context.Context, params *AuthStatusRequest) (*AuthStatusResponse, error) {
 	return c.getAuthStatus(ctx, params)
+}
+
+// GetQuotaStatus asks for a snapshot of every quota pool the agent knows about
+// for the accounts it uses. It names no session, so it may be sent at any time
+// after initialize. [ClientSideConnection.QuotaStatus] keeps the answer.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+func (c *ClientSideConnection) GetQuotaStatus(ctx context.Context, params *QuotaStatusRequest) (*QuotaStatusResponse, error) {
+	return c.getQuotaStatus(ctx, params)
 }
 
 // SetSessionMode switches the session between the agent's advertised modes.
@@ -572,10 +668,17 @@ func (c *AgentSideConnection) MessageMCP(ctx context.Context, params *MessageMCP
 
 // AuthStatusUpdate tells the client the agent's authentication status changed.
 // Send it only when the status differs from the last one sent on the connection.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 func (c *AgentSideConnection) AuthStatusUpdate(ctx context.Context, params *AuthStatusUpdateNotification) error {
 	return c.conn.SendNotification(ctx, schema.ClientMethodsAuthStatusUpdate, params)
+}
+
+// QuotaStatusUpdate sends the client a full quota snapshot. It may be sent at
+// any time after initialize; do not repeat the last snapshot sent on the
+// connection.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+func (c *AgentSideConnection) QuotaStatusUpdate(ctx context.Context, params *QuotaStatusUpdateNotification) error {
+	return c.conn.SendNotification(ctx, schema.ClientMethodsQuotaStatusUpdate, params)
 }
 
 // CreateElicitation asks the client to collect input from the user. Requires
@@ -617,6 +720,10 @@ func (c *AgentSideConnection) handleRequest(ctx context.Context, method string, 
 		if h, ok := c.agent.(SessionForker); ok {
 			return acpconn.Request(ctx, schema.Validated(), params, h.ForkSession)
 		}
+	case schema.AgentMethodsSessionRewind:
+		if h, ok := c.agent.(SessionRewinder); ok {
+			return acpconn.Request(ctx, schema.Validated(), params, h.RewindSession)
+		}
 	case schema.AgentMethodsSessionResume:
 		if h, ok := c.agent.(SessionResumer); ok {
 			return acpconn.Request(ctx, schema.Validated(), params, h.ResumeSession)
@@ -648,6 +755,10 @@ func (c *AgentSideConnection) handleRequest(ctx context.Context, method string, 
 	case schema.AgentMethodsAuthStatus:
 		if h, ok := c.agent.(AuthStatusReader); ok {
 			return acpconn.Request(ctx, schema.Validated(), params, h.GetAuthStatus)
+		}
+	case schema.AgentMethodsQuotaStatus:
+		if h, ok := c.agent.(QuotaStatusReader); ok {
+			return acpconn.Request(ctx, schema.Validated(), params, h.GetQuotaStatus)
 		}
 	case schema.AgentMethodsSessionSetMode:
 		if h, ok := c.agent.(SessionModeSetter); ok {
@@ -751,6 +862,8 @@ func (c *ClientSideConnection) handleNotification(ctx context.Context, method st
 		return acpconn.Notify(ctx, schema.Validated(), params, c.sessionUpdate)
 	case schema.ClientMethodsAuthStatusUpdate:
 		return acpconn.Notify(ctx, schema.Validated(), params, c.authStatusUpdate)
+	case schema.ClientMethodsQuotaStatusUpdate:
+		return acpconn.Notify(ctx, schema.Validated(), params, c.quotaStatusUpdate)
 	case schema.ClientMethodsElicitationComplete:
 		if h, ok := c.client.(ElicitationHandler); ok {
 			return acpconn.Notify(ctx, schema.Validated(), params, h.CompleteElicitation)
@@ -828,6 +941,9 @@ func capabilitiesOf(agent Agent, caps *schema.AgentCapabilities) {
 			caps.Auth = &schema.AgentAuthCapabilities{}
 		}
 		caps.Auth.Status = &schema.AuthStatusCapabilities{}
+	}
+	if _, ok := agent.(QuotaStatusReader); ok {
+		caps.Quota = &schema.QuotaCapabilities{}
 	}
 	if _, ok := agent.(ProviderManager); ok {
 		caps.Providers = &schema.ProvidersCapabilities{}

@@ -70,6 +70,7 @@ export type {
   CursorForkCapabilities,
   CursorId,
   CursorMessageAnchor,
+  CursorRewindCapabilities,
   CursorToolCallAnchor,
   CursorUpdate,
   DeleteSessionRequest,
@@ -191,6 +192,17 @@ export type {
   ProxySuccessorNotification,
   ProxySuccessorRequest,
   ProxySuccessorResponse,
+  QuotaCapabilities,
+  QuotaExceededErrorData,
+  QuotaMeter,
+  QuotaMeterId,
+  QuotaMeterStatus,
+  QuotaPool,
+  QuotaPoolId,
+  QuotaPoolState,
+  QuotaStatusRequest,
+  QuotaStatusResponse,
+  QuotaStatusUpdateNotification,
   ReplayComplete,
   ReplayFrom,
   ReplayFromStart,
@@ -203,6 +215,8 @@ export type {
   ResourceLink,
   ResumeSessionRequest,
   ResumeSessionResponse,
+  RewindSessionRequest,
+  RewindSessionResponse,
   Role,
   RunningStateUpdate,
   SelectedPermissionOutcome,
@@ -234,6 +248,8 @@ export type {
   SessionOptionsRequest,
   SessionOptionsResponse,
   SessionReference,
+  SessionRewindCapabilities,
+  SessionRewound,
   SessionStatus,
   SessionStatusCapabilities,
   SessionStatusRequest,
@@ -307,6 +323,7 @@ export const AGENT_METHODS = {
   session_list: "session/list",
   session_delete: "session/delete",
   session_fork: "session/fork",
+  session_rewind: "session/rewind",
   session_archive: "session/archive",
   session_unarchive: "session/unarchive",
   session_status: "session/status",
@@ -318,6 +335,7 @@ export const AGENT_METHODS = {
   terminal_cancel: "terminal/cancel",
   auth_logout: "auth/logout",
   auth_status: "auth/status",
+  quota_status: "quota/status",
 } as const;
 
 export const CLIENT_METHODS = {
@@ -327,6 +345,7 @@ export const CLIENT_METHODS = {
   elicitation_create: "elicitation/create",
   elicitation_complete: "elicitation/complete",
   auth_status_update: "auth/status_update",
+  quota_status_update: "quota/status_update",
 } as const;
 
 export const PROTOCOL_METHODS = {

@@ -60,7 +60,7 @@ func (h *host) claim(m message) (*hosted, func(), error) {
 	server := h.servers[m.serverID]
 	switch {
 	case server == nil:
-		return nil, nil, &acp.RequestError{Code: ErrorCodeServerUnavailable, Message: "mcp server " + m.serverID + " is not available"}
+		return nil, nil, &acp.RequestError{Code: acp.ErrorCodeResourceNotFound, Message: "mcp server " + m.serverID + " is not available"}
 	case h.active[key]:
 		return nil, nil, acp.InvalidParams(fmt.Sprintf("mcp request %q is already active for server %s", m.requestID, m.serverID))
 	}
@@ -102,7 +102,7 @@ func (h *host) message(ctx context.Context, m message) (outcome, error) {
 	// The server's handlers read the attribution from their context.
 	session, err := server.server.Connect(WithAttribution(context.WithoutCancel(ctx), m.attribution), op, nil)
 	if err != nil {
-		return outcome{}, &acp.RequestError{Code: ErrorCodeBackendFailed, Message: err.Error()}
+		return outcome{}, &acp.RequestError{Code: acp.ErrorCodeInternalError, Message: err.Error()}
 	}
 	defer session.Close()
 	op.incoming <- &jsonrpc.Request{ID: id, Method: m.method, Params: params}
@@ -111,7 +111,7 @@ func (h *host) message(ctx context.Context, m message) (outcome, error) {
 	select {
 	case response = <-op.response:
 	case <-op.done:
-		return outcome{}, &acp.RequestError{Code: ErrorCodeBackendFailed, Message: "mcp server " + m.serverID + " ended the request without an outcome"}
+		return outcome{}, &acp.RequestError{Code: acp.ErrorCodeInternalError, Message: "mcp server " + m.serverID + " ended the request without an outcome"}
 	case <-ctx.Done():
 		op.stop()
 		cancelled, _ := jsonv2.Marshal(&mcp.CancelledParams{RequestID: m.requestID})
@@ -126,7 +126,7 @@ func (h *host) message(ctx context.Context, m message) (outcome, error) {
 		if wire, ok := errors.AsType[*jsonrpc.Error](response.Error); ok {
 			return outcome{err: wire}, nil
 		}
-		return outcome{}, &acp.RequestError{Code: ErrorCodeBackendFailed, Message: response.Error.Error()}
+		return outcome{}, &acp.RequestError{Code: acp.ErrorCodeInternalError, Message: response.Error.Error()}
 	}
 	result := jsontext.Value(response.Result)
 	if len(result) == 0 {

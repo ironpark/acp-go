@@ -233,16 +233,29 @@ func (s *SessionStream) SendCursor(ctx context.Context, id CursorID, anchor Curs
 	})
 }
 
+// SendRewound reports that the session was rewound to cursor: the client
+// removes everything after it, and the cursor and every cursor anchored to a
+// removed entity are no longer valid. Send it for every rewind, including one
+// the agent starts on its own, and for session/rewind before answering. Send
+// it only to a client that advertised the session.rewind capability.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+func (s *SessionStream) SendRewound(ctx context.Context, cursor CursorID) error {
+	return s.Send(ctx, schema.SessionUpdateSessionRewound{CursorID: cursor})
+}
+
 // SendConfigUpdate reports new values for the session's config options.
 func (s *SessionStream) SendConfigUpdate(ctx context.Context, options []SessionConfigOption) error {
 	return s.Send(ctx, schema.SessionUpdateConfigOptionUpdate{ConfigOptions: options})
 }
 
 // SendUsage reports context window usage: used tokens out of size, with the
-// running cost. A nil cost leaves the cost the client shows as it was; send a
-// [SessionUpdateUsageUpdate] with an [optional.Null] cost to clear it.
+// running cost. A nil cost leaves the cost the client shows as it was. Every
+// member of the update is a patch: send a [SessionUpdateUsageUpdate] to
+// report only the values that changed, or with an [optional.Null] member to
+// clear one.
 func (s *SessionStream) SendUsage(ctx context.Context, used, size uint64, cost *Cost) error {
-	update := schema.SessionUpdateUsageUpdate{Used: used, Size: size}
+	update := schema.SessionUpdateUsageUpdate{Used: optional.Of(used), Size: optional.Of(size)}
 	if cost != nil {
 		update.Cost = optional.Of(*cost)
 	}

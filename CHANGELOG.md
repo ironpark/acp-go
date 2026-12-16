@@ -6,6 +6,58 @@ All notable changes to this module are recorded here. The format follows
 
 ## [Unreleased]
 
+### Schema
+
+- Pinned the TypeScript SDK at `757d4ab` (2.15.0). The ACP schema moves to **v1.38.0**, and v2 to
+  **2.0.0-beta.7**.
+- **Stabilized upstream:** authentication status (`auth/status`, `auth/status_update`, the
+  `auth.status` capability), session titles (`session/set_title` and its capability) and the
+  `speed` config option category, in both versions. `AuthStatusReader`, `AuthStatusListener` and
+  `SessionTitleSetter` lose the `Experimental:` note, and their docs state the stable rules.
+- **Quota (unstable):** `quota/status`, the `quota/status_update` notification, the agent `quota`
+  capability, quota pools with an optional `url`, and the `-32003` (Quota exceeded) error, whose
+  data in v2 is `QuotaExceededErrorData`.
+- **Session rewind (unstable):** `session/rewind`, the `session_rewound` session update, the
+  `rewind` capability on session cursors and the client `session.rewind` capability.
+- **`-32004` (Overloaded, unstable)**, which MCP-over-ACP now uses for a capacity limit.
+- v2 `ErrorData` is validated as any value, as the Rust schema keeps `Error.data` raw: custom error
+  data such as `{"errorKind":"rate_limit"}` and keys beside a defined shape are no longer dropped
+  by validated decoding.
+- Fork and set-title handler docs follow upstream's rules: the end-of-session fork cursor, a fork
+  response carries none of the copied history, and a title set by the client is not replaced.
+- Reference fixtures gain 53 cases for quota, rewind, error data and usage patches, checked
+  against Zod 4.6.7 together with the existing ones, none of which changed; the evaluator
+  snapshots are rewritten.
+
+### Added
+
+- `acp1`/`acp2`: `QuotaStatusReader` (`quota/status`, advertised as `quota`) and
+  `QuotaStatusListener` (`quota/status_update`), with `ClientSideConnection.GetQuotaStatus` and
+  `AgentSideConnection.QuotaStatusUpdate`. `ClientSideConnection.QuotaStatus` keeps the latest
+  snapshot from either, whether or not the client implements the listener.
+- `acp1`/`acp2`: `SessionRewinder` (`session/rewind`), `ClientSession.Rewind` and
+  `SessionStream.SendRewound`.
+- `acp.ErrorCodeQuotaExceeded` (`-32003`), `acp.ErrorCodeOverloaded` (`-32004`) and their
+  constructors `acp.QuotaExceeded` and `acp.Overloaded`.
+
+### Fixed
+
+- `acphttp` routes `session/rewind` and the v2 `tool_call/cancel` and `terminal/cancel` on the
+  session: their POSTs carry `Acp-Session-Id` and their replies use the session stream, so the
+  `session_rewound` update stays ahead of the rewind response.
+
+### Breaking changes
+
+- **v2 `UsageUpdate.Used` and `Size`** (and `SessionUpdateUsageUpdate`) are now
+  `optional.Value[uint64]`: upstream made them patch fields, where omitted keeps the value, `null`
+  clears it and a value replaces it. `SessionStream.SendUsage` keeps its signature.
+- **`acpmcp` binding errors use ACP codes**, as upstream: an unknown server is `-32002`
+  (`acp.ErrorCodeResourceNotFound`), a server that ends without an outcome or a failed admit check
+  is `-32603` (`acp.ErrorCodeInternalError`), and a capacity limit is `-32004`
+  (`acp.ErrorCodeOverloaded`). `ErrorCodeResourceLimit`, `ErrorCodeServerUnavailable` and
+  `ErrorCodeBackendFailed` (`-33000`–`-33002`) are removed. Only its docs name `acp.ErrorCodeOverloaded`, so `acpmcp`
+  still builds against `v0.8.0`.
+
 ### Changed
 
 - `acpmcp` requires `github.com/ironpark/acp-go v0.8.0` and is tagged `acpmcp/v0.2.0`, carrying the

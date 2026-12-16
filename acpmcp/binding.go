@@ -14,21 +14,22 @@ import (
 // protocolVersion is the only MCP revision the binding carries.
 const protocolVersion = "2026-07-28"
 
-// Binding errors: outer ACP errors for an mcp/message request the binding
-// itself could not admit, route or complete. An MCP error from the server is
-// not one of them; it travels inside the response.
-const (
-	// ErrorCodeResourceLimit reports a binding resource limit exceeded. The
-	// RFD reserves it; this package sets no limits of its own yet.
-	ErrorCodeResourceLimit acp.ErrorCode = -33000
-	// ErrorCodeServerUnavailable reports a serverId that names no registered server.
-	ErrorCodeServerUnavailable acp.ErrorCode = -33001
-	// ErrorCodeBackendFailed reports a server that ended without an MCP outcome.
-	ErrorCodeBackendFailed acp.ErrorCode = -33002
-)
+// The binding has no error codes of its own. An mcp/message request it could
+// not admit, route or complete fails with an outer ACP error, each code with
+// its usual meaning:
+//
+//   - [acp.ErrorCodeInvalidParams]: a malformed envelope, a requestId already
+//     in use, or a session the server's admit check rejects or needs.
+//   - [acp.ErrorCodeResourceNotFound]: a serverId that names no registered server.
+//   - [acp.ErrorCodeOverloaded]: a capacity limit was reached and a later
+//     attempt can succeed. This package sets no limits of its own yet.
+//   - [acp.ErrorCodeInternalError]: the server ended without an MCP outcome,
+//     or its admit check failed.
+//
+// An MCP error from the server is none of them; it travels inside the response.
 
 // errNoOutcome is returned for a response carrying neither outcome.
-var errNoOutcome = &acp.RequestError{Code: ErrorCodeBackendFailed, Message: "mcp/message response has no outcome"}
+var errNoOutcome = &acp.RequestError{Code: acp.ErrorCodeInternalError, Message: "mcp/message response has no outcome"}
 
 // mcpError has the fields of acp1.MCPError and acp2.MCPError, which convert
 // to and from it, so the two versions share one conversion.

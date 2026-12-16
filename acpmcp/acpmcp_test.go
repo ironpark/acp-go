@@ -256,14 +256,14 @@ func exercise(t *testing.T, s side) {
 		}
 	}
 	_, err = checked.CallTool(ctx, &mcp.CallToolParams{Name: "broken", Arguments: map[string]any{}})
-	if wire, ok := errors.AsType[*jsonrpc.Error](err); !ok || wire.Code != int64(acpmcp.ErrorCodeBackendFailed) {
+	if wire, ok := errors.AsType[*jsonrpc.Error](err); !ok || wire.Code != int64(acp.ErrorCodeInternalError) {
 		t.Errorf("failed admission check: %v, want backend failed", err)
 	}
 
 	// A server nobody registered is unavailable.
 	if err := s.connectUnknown(ctx, newClient(progress, changed)); err == nil {
 		t.Error("connecting to an unknown server succeeded")
-	} else if wire, ok := errors.AsType[*jsonrpc.Error](err); !ok || wire.Code != int64(acpmcp.ErrorCodeServerUnavailable) {
+	} else if wire, ok := errors.AsType[*jsonrpc.Error](err); !ok || wire.Code != int64(acp.ErrorCodeResourceNotFound) {
 		t.Errorf("connecting to an unknown server: %v, want server unavailable", err)
 	}
 }

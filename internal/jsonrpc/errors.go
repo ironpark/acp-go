@@ -22,6 +22,11 @@ const (
 	CodeRequestCancelled ErrorCode = -32800
 	CodeAuthRequired     ErrorCode = -32000
 	CodeResourceNotFound ErrorCode = -32002
+	// CodeQuotaExceeded and CodeOverloaded are ACP's and unstable: a quota
+	// limit was reached, and the receiver or a service it depends on is at
+	// capacity, so a later attempt can succeed.
+	CodeQuotaExceeded ErrorCode = -32003
+	CodeOverloaded    ErrorCode = -32004
 	// CodeUnsupportedProtocolVersion is ACP's: initialize asked for a version
 	// below every one the agent supports.
 	CodeUnsupportedProtocolVersion ErrorCode = -32022
@@ -129,6 +134,19 @@ func AuthRequired(detail string) *RequestError {
 // with [RequestError.WithData] when the peer should be able to read it.
 func ResourceNotFound(detail string) *RequestError {
 	return &RequestError{Code: CodeResourceNotFound, Message: message("Resource not found", detail)}
+}
+
+// QuotaExceeded reports that a quota limit was reached (-32003). A non-empty
+// detail follows the standard message.
+func QuotaExceeded(detail string) *RequestError {
+	return &RequestError{Code: CodeQuotaExceeded, Message: message("Quota exceeded", detail)}
+}
+
+// Overloaded reports that the receiver, or a service it depends on, is at
+// capacity and a later attempt can succeed (-32004). A non-empty detail
+// follows the standard message.
+func Overloaded(detail string) *RequestError {
+	return &RequestError{Code: CodeOverloaded, Message: message("Overloaded", detail)}
 }
 
 // SessionNotFoundData is the data of a resource-not-found error for a

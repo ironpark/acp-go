@@ -37,6 +37,10 @@ const (
 	ErrorCodeRequestCancelled = jsonrpc.CodeRequestCancelled
 	ErrorCodeAuthRequired     = jsonrpc.CodeAuthRequired
 	ErrorCodeResourceNotFound = jsonrpc.CodeResourceNotFound
+	// Experimental: not part of the stable protocol yet.
+	ErrorCodeQuotaExceeded = jsonrpc.CodeQuotaExceeded
+	// Experimental: not part of the stable protocol yet.
+	ErrorCodeOverloaded = jsonrpc.CodeOverloaded
 
 	ErrorCodeUnsupportedProtocolVersion = jsonrpc.CodeUnsupportedProtocolVersion
 )
@@ -78,6 +82,21 @@ func AuthRequired(detail string) *RequestError { return jsonrpc.AuthRequired(det
 
 // ResourceNotFound reports a missing resource such as a file (-32002).
 func ResourceNotFound(detail string) *RequestError { return jsonrpc.ResourceNotFound(detail) }
+
+// QuotaExceeded reports that a quota limit was reached (-32003). In v2, attach
+// an acp2.QuotaExceededErrorData naming the pool and meter with
+// [RequestError.WithData]:
+//
+//	return nil, acp.QuotaExceeded("").WithData(acp2.QuotaExceededErrorData{PoolID: &pool, MeterID: &meter})
+//
+// Experimental: not part of the stable protocol yet.
+func QuotaExceeded(detail string) *RequestError { return jsonrpc.QuotaExceeded(detail) }
+
+// Overloaded reports that the receiver, or a service it depends on, is at
+// capacity, so a later attempt can succeed (-32004).
+//
+// Experimental: not part of the stable protocol yet.
+func Overloaded(detail string) *RequestError { return jsonrpc.Overloaded(detail) }
 
 // SessionNotFound reports that a session-scoped request names a session that
 // does not exist or is not active on this connection (-32002). The data
