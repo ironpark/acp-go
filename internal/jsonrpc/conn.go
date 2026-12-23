@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"slices"
 	"strconv"
 	"sync"
@@ -92,6 +93,7 @@ type Connection struct {
 
 	errorHandler    func(error)
 	writeQueueSize  int
+	strictIDs       bool // see WithStrictRequestIDs
 	requestTimeout  time.Duration
 	shutdownTimeout time.Duration
 
@@ -127,6 +129,12 @@ func WithRequestContext(fn func(ctx context.Context, method string, params jsont
 // read after it; it must not block. $/cancel_request is not passed to it.
 func WithNotificationReceived(fn func(method string, params jsontext.Value)) Option {
 	return func(c *Connection) { c.notificationReceived = fn }
+}
+
+// WithStrictRequestIDs refuses incoming requests [ValidRequestID] does not
+// accept, as ACP v2 asks: they get -32600 (Invalid request) with a null id.
+func WithStrictRequestIDs() Option {
+	return func(c *Connection) { c.strictIDs = true }
 }
 
 // WithWriteQueueSize sets the outgoing queue depth. Default: 100.
@@ -289,6 +297,19 @@ func IDKey(id jsontext.Value) string {
 	return string(canonical)
 }
 
+// ValidRequestID reports whether id is a string or an integer, the request
+// ids ACP v2 allows. JSON-RPC, and ACP v1, also allow null.
+func ValidRequestID(id jsontext.Value) bool {
+	switch id.Kind() {
+	case '"':
+		return true
+	case '0':
+		n, err := strconv.ParseFloat(string(id), 64)
+		return err == nil && n == math.Trunc(n)
+	}
+	return false
+}
+
 func (c *Connection) readLoop() error {
 	for {
 		select {
@@ -318,6 +339,11 @@ func (c *Connection) readLoop() error {
 		}
 
 		switch {
+		case msg.Method != "" && len(msg.ID) > 0 && c.strictIDs && !ValidRequestID(msg.ID):
+			c.trySend(wireMessage{
+				ID:    jsontext.Value("null"),
+				Error: InvalidRequest("request id must be a string or an integer").toWire(),
+			})
 		case msg.Method != "" && len(msg.ID) > 0:
 			// The request's context is registered here rather than in its
 			// handler goroutine, so a cancellation read after the request

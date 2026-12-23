@@ -245,3 +245,17 @@ func TestServeReturnsWhenTheClientHangsUpAfterSwitching(t *testing.T) {
 	p.receive()
 	p.hangUp()
 }
+
+// ACP v2 allows no null request id; v1 does.
+func TestInitializeWithNullID(t *testing.T) {
+	r, _ := repeatRouter(nil, nil)
+	p := serve(t, r)
+	p.send(`{"jsonrpc":"2.0","id":null,` + initV2)
+	if msg := p.receive(); string(msg["id"]) != "null" || !strings.Contains(string(msg["error"]), "-32600") {
+		t.Fatalf("v2 initialize with a null id: %s %s", msg["id"], msg["error"])
+	}
+
+	p = serve(t, r)
+	p.send(`{"jsonrpc":"2.0","id":null,` + initV1)
+	expectVersion(t, p.receiveAny(), "null", 1)
+}
