@@ -19,7 +19,6 @@ const (
 	AgentMethodsSessionList            = "session/list"
 	AgentMethodsSessionDelete          = "session/delete"
 	AgentMethodsSessionFork            = "session/fork"
-	AgentMethodsSessionRewind          = "session/rewind"
 	AgentMethodsSessionArchive         = "session/archive"
 	AgentMethodsSessionUnarchive       = "session/unarchive"
 	AgentMethodsSessionStatus          = "session/status"

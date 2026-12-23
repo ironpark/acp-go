@@ -76,8 +76,10 @@ type SessionDeleter interface {
 // did not announce on the source session, no longer accepts, or whose
 // capabilities do not include fork; do not fork at another position then.
 // Without a cursorId the agent picks the position: fork at the latest one it
-// can, and do not refuse the request only because it has no cursorId. The
-// agent may refuse it while foreground work runs on the source session.
+// can, and do not refuse the request only because it has no cursorId, or
+// because the source session is not active on the connection; refuse one that
+// does not exist with [acp.SessionNotFound]. The agent may refuse it while
+// foreground work runs on the source session.
 //
 // Announce a cursor for the end of the session, with capabilities.fork and
 // anchored after its last entity, each time foreground work ends (before the
@@ -173,15 +175,20 @@ type SessionStatusReader interface {
 
 // SessionOptionsReader handles session/options, which reports the config
 // options a session would start with, without creating or resuming one. It
-// must not send session updates, list the session or change an existing one.
+// must not send session updates, list the session or change an existing one,
+// and should not connect to MCP servers.
 // With a session id it answers what session/resume would for that
-// session, and an unknown session is refused with [acp.SessionNotFound]. An
-// agent that advertises it also accepts the initial config option values a
-// client sends on session setup requests.
+// session, which does not have to be active on the connection; an unknown
+// session is refused with [acp.SessionNotFound].
+//
+// An agent that advertises it also accepts the initial config option values a
+// client sends in ConfigOptions of a session setup request. Refuse a malformed
+// entry, a repeated configId or a value type the agent does not support with
+// [acp.InvalidParams], even for an unknown configId. Apply the others in order,
+// ignoring one with an unknown configId, another option's type or a value the
+// option does not accept, and return the values the session actually has.
 //
 // [CapabilitiesOf] advertises it with the `capabilities.session.options` agent capability.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type SessionOptionsReader interface {
 	GetSessionOptions(ctx context.Context, params *SessionOptionsRequest) (*SessionOptionsResponse, error)
 }
@@ -485,8 +492,6 @@ func (c *ClientSideConnection) GetSessionStatus(ctx context.Context, params *Ses
 // GetSessionOptions asks which config options a session would start with,
 // without creating or resuming one. The answer is a snapshot; the session
 // setup response has the options the session actually starts with.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 func (c *ClientSideConnection) GetSessionOptions(ctx context.Context, params *SessionOptionsRequest) (*SessionOptionsResponse, error) {
 	return acpconn.Call[SessionOptionsResponse](ctx, c.conn, schema.AgentMethodsSessionOptions, params)
 }

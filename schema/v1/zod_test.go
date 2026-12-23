@@ -10,7 +10,7 @@ import (
 	"github.com/ironpark/acp-go/schema/internal/zod"
 )
 
-// Captured from the pinned TypeScript SDK using Zod 4.5.4. Normal Go tests
+// Captured from the pinned TypeScript SDK using Zod 4.6.7. Normal Go tests
 // need no Node.js installation; see ../testdata/README.md for provenance.
 func TestZodSDKReference(t *testing.T) {
 	data, err := os.ReadFile("../testdata/zod-v1.json")

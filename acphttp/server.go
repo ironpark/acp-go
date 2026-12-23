@@ -627,8 +627,9 @@ func (c *httpServerConn) WriteMessage(ctx context.Context, data jsontext.Value) 
 	}
 	// Only the first initialize is answered in its POST's body. A repeat
 	// came on the connection, and so does its reply, even when it reuses
-	// the first one's id.
-	if e.isResponse() && e.idKey() == c.initID && c.initAnswered.CompareAndSwap(false, true) {
+	// the first one's id. An agent that does not accept the request's id
+	// answers with a null one.
+	if e.isResponse() && (e.idKey() == c.initID || e.idKey() == "null") && c.initAnswered.CompareAndSwap(false, true) {
 		c.initResponse <- data.Clone() // buffered for the one reply
 		return nil
 	}

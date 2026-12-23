@@ -2,6 +2,7 @@ package acp1_test
 
 import (
 	"context"
+	"encoding/json/jsontext"
 	"errors"
 	"sync"
 	"sync/atomic"
@@ -135,11 +136,11 @@ func TestRunTurnResponse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	usage := &acp1.Usage{InputTokens: 3, OutputTokens: 4, TotalTokens: 7}
+	meta := acp1.Meta{"tokens": jsontext.Value(`7`)}
 	response, err := manager.RunTurnResponse(t.Context(), created.SessionID, func(context.Context, commandSession) (*acp1.PromptResponse, error) {
-		return &acp1.PromptResponse{StopReason: acp1.StopReasonMaxTokens, Usage: usage}, nil
+		return &acp1.PromptResponse{StopReason: acp1.StopReasonMaxTokens, Meta: meta}, nil
 	})
-	if err != nil || response.StopReason != acp1.StopReasonMaxTokens || response.Usage != usage {
+	if err != nil || response.StopReason != acp1.StopReasonMaxTokens || string(response.Meta["tokens"]) != "7" {
 		t.Fatalf("RunTurnResponse = %+v, %v", response, err)
 	}
 	if _, err := manager.RunTurnResponse(t.Context(), created.SessionID, func(context.Context, commandSession) (*acp1.PromptResponse, error) {
@@ -152,7 +153,7 @@ func TestRunTurnResponse(t *testing.T) {
 func TestRunTurnResponseKeepsTheCancelledResponse(t *testing.T) {
 	started := make(chan struct{})
 	agent := newHelperAgent(acp1.NewMemoryStore[commandSession]())
-	usage := &acp1.Usage{InputTokens: 1, OutputTokens: 1, TotalTokens: 2}
+	meta := acp1.Meta{"tokens": jsontext.Value(`2`)}
 	agent.prompt = func(ctx context.Context, params *acp1.PromptRequest) (*acp1.PromptResponse, error) {
 		return agent.RunTurnResponse(ctx, params.SessionID, func(ctx context.Context, _ commandSession) (*acp1.PromptResponse, error) {
 			close(started)
@@ -160,7 +161,7 @@ func TestRunTurnResponseKeepsTheCancelledResponse(t *testing.T) {
 			if !acp.TurnCancelled(ctx) {
 				t.Errorf("turn ended by %v, not the client's cancel", context.Cause(ctx))
 			}
-			return &acp1.PromptResponse{StopReason: acp1.StopReasonEndTurn, Usage: usage}, nil
+			return &acp1.PromptResponse{StopReason: acp1.StopReasonEndTurn, Meta: meta}, nil
 		})
 	}
 	conn := acp1test.Connect(t, func(*acp1.AgentSideConnection) acp1.Agent { return agent }, &acp1test.Client{})
@@ -177,8 +178,8 @@ func TestRunTurnResponseKeepsTheCancelledResponse(t *testing.T) {
 		t.Fatal(err)
 	}
 	response, err := turn.Wait()
-	if err != nil || response.StopReason != acp1.StopReasonCancelled || response.Usage == nil || response.Usage.TotalTokens != 2 {
-		t.Fatalf("response = %+v, %v; want cancelled with the usage", response, err)
+	if err != nil || response.StopReason != acp1.StopReasonCancelled || string(response.Meta["tokens"]) != "2" {
+		t.Fatalf("response = %+v, %v; want cancelled with the metadata", response, err)
 	}
 }
 

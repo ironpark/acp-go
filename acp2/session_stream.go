@@ -262,6 +262,21 @@ func (s *SessionStream) SendUsage(ctx context.Context, used, size uint64, cost *
 	return s.Send(ctx, update)
 }
 
+// SendTokenUsage reports the tokens a completed model call used, on the
+// session that made it; model is the provider's id of the model, or "" when
+// unknown. Report each call once, never an estimate, and not again when
+// replaying a session. The session's running total goes in the
+// CumulativeUsage of a [SessionUpdateUsageUpdate] instead.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+func (s *SessionStream) SendTokenUsage(ctx context.Context, model string, usage Usage) error {
+	update := schema.SessionUpdateTokenUsage{Usage: usage}
+	if model != "" {
+		update.Model = &model
+	}
+	return s.Send(ctx, update)
+}
+
 // Running reports that foreground work started or resumed.
 func (s *SessionStream) Running(ctx context.Context) error {
 	return s.state(ctx, schema.StateUpdateRunning{})

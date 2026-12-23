@@ -368,6 +368,9 @@ func (m *SessionManager[T]) NewSession(ctx context.Context, params *NewSessionRe
 // [SessionInfoLister] answers each page with one query; any other store has
 // every session read and described per page.
 func (m *SessionManager[T]) ListSessions(ctx context.Context, params *ListSessionsRequest) (*ListSessionsResponse, error) {
+	if params.Cwd != nil && !acpconn.IsAbsolutePath(string(*params.Cwd)) {
+		return nil, acp.InvalidParams("cwd must be an absolute path")
+	}
 	pager, err := acpconn.NewSessionPager(string(params.GetCursor()), m.pageSize, sessionPosition)
 	if err != nil {
 		return nil, err

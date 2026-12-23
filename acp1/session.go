@@ -125,18 +125,6 @@ func (s *ClientSession) Unarchive(ctx context.Context) error {
 	return err
 }
 
-// Rewind removes the session's history after a session cursor whose
-// capabilities include rewind. The agent sends the session_rewound update,
-// which a client applies to its copy of the session, before the response. It
-// needs the client's session.rewind capability, without which the agent
-// announces no cursor to rewind to.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
-func (s *ClientSession) Rewind(ctx context.Context, cursor CursorID) error {
-	_, err := s.conn.RewindSession(ctx, &RewindSessionRequest{SessionID: s.ID, CursorID: cursor})
-	return err
-}
-
 // Status reports whether the agent holds the session in memory. The answer is
 // a snapshot; treat a status you do not recognize as [SessionStatusSaved]. It
 // needs the agent's sessionCapabilities.status capability.

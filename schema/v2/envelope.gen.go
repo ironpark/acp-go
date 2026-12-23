@@ -19,11 +19,15 @@ type AgentRequest struct {
 	Params AgentRequestParams `json:"params,omitzero"`
 }
 
-// RequestID is a JSON-RPC request ID: a string or an integer. Unlike base JSON-RPC, it MUST NOT be `null`.
+// RequestID is a string or integer that identifies a JSON-RPC request.
 //
-// The receiver MUST reply with the same value in the response. Each side chooses IDs for its own
-// requests, so the same ID can be in use in both directions. A sender MUST NOT reuse an ID while
-// a request with it is still awaiting a response.
+// The receiver MUST return the same ID in its response. Each side chooses
+// IDs independently, so the same ID can be in use in both directions. A
+// sender MUST NOT reuse an ID while a request with that ID is awaiting a response.
+//
+// A sender MUST NOT use `null` as a request ID. Notifications omit `id`.
+// If a message includes both `method` and `id: null`, the receiver MUST
+// respond with `-32600` (Invalid request) and `id: null`.
 //
 // RequestID preserves the complete JSON payload, including future variants.
 // Use [RequestID.As] to read one alternative and [NewRequestID] to build one.

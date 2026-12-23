@@ -153,6 +153,7 @@ type (
 	CreateElicitationResponseDecline             = schema.CreateElicitationResponseDecline
 	CreateElicitationResponseVariant             = schema.CreateElicitationResponseVariant
 	CreateElicitationResponseVariants            = schema.CreateElicitationResponseVariants
+	CumulativeUsage                              = schema.CumulativeUsage
 	CursorAnchor                                 = schema.CursorAnchor
 	CursorAnchorAgentMessage                     = schema.CursorAnchorAgentMessage
 	CursorAnchorAgentThought                     = schema.CursorAnchorAgentThought
@@ -248,6 +249,7 @@ type (
 	MessageMCPResponseError                      = schema.MessageMCPResponseError
 	MessageMCPResponseResult                     = schema.MessageMCPResponseResult
 	Meta                                         = schema.Meta
+	ModelUsage                                   = schema.ModelUsage
 	MultiSelectItems                             = schema.MultiSelectItems
 	MultiSelectItemsCustom                       = schema.MultiSelectItemsCustom
 	MultiSelectItemsString                       = schema.MultiSelectItemsString
@@ -376,6 +378,7 @@ type (
 	SessionUpdateSubagentUpdate                  = schema.SessionUpdateSubagentUpdate
 	SessionUpdateTerminalOutputChunk             = schema.SessionUpdateTerminalOutputChunk
 	SessionUpdateTerminalUpdate                  = schema.SessionUpdateTerminalUpdate
+	SessionUpdateTokenUsage                      = schema.SessionUpdateTokenUsage
 	SessionUpdateToolCallContentChunk            = schema.SessionUpdateToolCallContentChunk
 	SessionUpdateToolCallUpdate                  = schema.SessionUpdateToolCallUpdate
 	SessionUpdateUsageUpdate                     = schema.SessionUpdateUsageUpdate

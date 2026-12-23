@@ -35,13 +35,14 @@ The next two tables describe **ACP v1**.
 | `session/close` | `SessionCloser` |
 | `session/archive`, `session/unarchive` | `SessionArchiver` (unstable) |
 | `session/status` | `SessionStatusReader` (unstable) |
-| `session/set_title` | `SessionTitleSetter` (unstable) |
-| `session/options` | `SessionOptionsReader` (unstable) |
+| `session/set_title` | `SessionTitleSetter` |
+| `session/options` | `SessionOptionsReader` |
 | `session/set_mode` | `SessionModeSetter` |
 | `session/set_config_option` | `SessionConfigOptionSetter` |
 | `providers/list`, `providers/set`, `providers/disable` | `ProviderManager` (unstable) |
 | `logout` | `LogoutHandler` |
-| `auth/status` | `AuthStatusReader` (unstable) |
+| `auth/status` | `AuthStatusReader` |
+| `quota/status` | `QuotaStatusReader` (unstable) |
 | `mcp/message` (notifications) | `MCPMessageHandler` (unstable) |
 
 ## Client methods (agent → client)
@@ -54,7 +55,8 @@ The next two tables describe **ACP v1**.
 | `terminal/*` | `TerminalHandler` |
 | `elicitation/create`, `elicitation/complete` | `ElicitationHandler` |
 | `mcp/message` (requests) | `MCPProvider` (unstable) |
-| `auth/status_update` | `AuthStatusListener` (unstable) |
+| `auth/status_update` | `AuthStatusListener` |
+| `quota/status_update` | `QuotaStatusListener` (unstable) |
 
 `$/cancel_request` is handled by the connection itself.
 
@@ -67,16 +69,18 @@ The next two tables describe **ACP v1**.
 | `initialize`, `session/new`, `session/list`, `session/resume`, `session/close`, `session/prompt`, `session/cancel` | `Agent` (required) |
 | `auth/login`, `auth/logout` | `AuthHandler` |
 | `session/delete` | `SessionDeleter` |
-| `session/fork` | `SessionForker` |
+| `session/fork` | `SessionForker` (unstable) |
+| `session/rewind` | `SessionRewinder` (unstable) |
 | `session/archive`, `session/unarchive` | `SessionArchiver` (unstable) |
 | `session/status` | `SessionStatusReader` (unstable) |
-| `session/set_title` | `SessionTitleSetter` (unstable) |
-| `session/options` | `SessionOptionsReader` (unstable) |
+| `session/set_title` | `SessionTitleSetter` |
+| `session/options` | `SessionOptionsReader` |
 | `tool_call/cancel` | `ToolCallCanceller` (provided by `SessionManager`) |
 | `terminal/cancel` | `TerminalCanceller` (provided by `SessionManager`) |
 | `session/set_config_option` | `SessionConfigOptionSetter` |
 | `providers/*` | `ProviderManager` (unstable) |
-| `auth/status` | `AuthStatusReader` (unstable) |
+| `auth/status` | `AuthStatusReader` |
+| `quota/status` | `QuotaStatusReader` (unstable) |
 | `mcp/message` (notifications) | `MCPMessageHandler` (unstable) |
 
 ### Client methods (agent → client)
@@ -86,7 +90,8 @@ The next two tables describe **ACP v1**.
 | `session/update`, `session/request_permission` | `Client` (required) |
 | `mcp/message` (requests) | `MCPProvider` (unstable) |
 | `elicitation/create`, `elicitation/complete` | `ElicitationHandler` |
-| `auth/status_update` | `AuthStatusListener` (unstable) |
+| `auth/status_update` | `AuthStatusListener` |
+| `quota/status_update` | `QuotaStatusListener` (unstable) |
 
 ### Turn behavior
 

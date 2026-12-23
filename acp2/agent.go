@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
+	"slices"
 	"sync/atomic"
 
 	acp "github.com/ironpark/acp-go"
@@ -32,8 +33,14 @@ var _ Client = (*AgentSideConnection)(nil)
 func NewAgentSideConnection(newAgent func(*AgentSideConnection) Agent, transport acp.Transport, opts ...acp.Option) *AgentSideConnection {
 	c := &AgentSideConnection{}
 	c.agent = newAgent(c)
-	c.conn = acpconn.NewAgentConnection(c.serveRequest, c.handleNotification, transport, opts)
+	c.conn = acpconn.NewAgentConnection(c.serveRequest, c.handleNotification, transport, strictIDs(opts))
 	return c
+}
+
+// strictIDs adds v2's rule for request ids to opts: a string or an integer,
+// never null.
+func strictIDs(opts []acp.Option) []acp.Option {
+	return append(slices.Clone(opts), jsonrpc.WithStrictRequestIDs())
 }
 
 type agentConnKey struct{}

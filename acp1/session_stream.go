@@ -247,17 +247,6 @@ func (s *SessionStream) SendCursor(ctx context.Context, id CursorID, anchor Curs
 	})
 }
 
-// SendRewound reports that the session was rewound to cursor: the client
-// removes everything after it, and the cursor and every cursor anchored to a
-// removed entity are no longer valid. Send it for every rewind, including one
-// the agent starts on its own, and for session/rewind before answering. Send
-// it only to a client that advertised the session.rewind capability.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
-func (s *SessionStream) SendRewound(ctx context.Context, cursor CursorID) error {
-	return s.Send(ctx, schema.SessionUpdateSessionRewound{CursorID: cursor})
-}
-
 // SendConfigUpdate reports new values for the session's config options.
 func (s *SessionStream) SendConfigUpdate(ctx context.Context, options []SessionConfigOption) error {
 	return s.Send(ctx, schema.SessionUpdateConfigOptionUpdate{ConfigOptions: options})
@@ -276,6 +265,22 @@ func (s *SessionStream) SendUsage(ctx context.Context, used, size uint64, cost *
 		Size: size,
 		Cost: cost,
 	})
+}
+
+// SendTokenUsage reports the tokens a completed model call used, on the
+// session that made it; model is the provider's id of the model, or "" when
+// unknown. Report each call once, never an estimate, and not again when
+// replaying a session. Send it only to a client that advertised the
+// session.tokenUsage capability. The session's running total goes in the
+// CumulativeUsage of a [SessionUpdateUsageUpdate] instead.
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+func (s *SessionStream) SendTokenUsage(ctx context.Context, model string, usage Usage) error {
+	update := schema.SessionUpdateTokenUsage{Usage: usage}
+	if model != "" {
+		update.Model = &model
+	}
+	return s.Send(ctx, update)
 }
 
 // RequestPermission asks the user whether the tool call may go ahead, offering

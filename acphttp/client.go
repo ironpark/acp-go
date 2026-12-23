@@ -30,6 +30,9 @@ import (
 // of no session, except that a $/cancel_request is never sent ahead of the
 // request it cancels.
 //
+// If the agent rejects initialize, its error is the reply and the transport
+// stays open, so initialize can be sent again.
+//
 // A request the server refuses with an HTTP error gets a JSON-RPC error reply
 // (-32603, with the status and body as data), and the transport carries on.
 // 401, 403, 404 and 410 instead mean the connection is unusable or gone, and
@@ -250,12 +253,18 @@ func (t *ClientTransport) initialize(ctx context.Context, data jsontext.Value) e
 		return statusError("initialize", resp)
 	}
 	connectionID := resp.Header.Get(ConnectionIDHeader)
-	if connectionID == "" {
-		return fmt.Errorf("acp: initialize response has no %s header", ConnectionIDHeader)
-	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, maxMessageSize))
 	if err != nil {
 		return err
+	}
+	if connectionID == "" {
+		// A server may reject initialize without creating a connection.
+		// Its error is the reply, and the next initialize creates one.
+		if e, err := parseEnvelope(body); err != nil || !e.isResponse() || len(e.Error) == 0 {
+			return fmt.Errorf("acp: initialize response has no %s header", ConnectionIDHeader)
+		}
+		t.receive(jsontext.Value(body))
+		return nil
 	}
 	t.mu.Lock()
 	t.connectionID = connectionID

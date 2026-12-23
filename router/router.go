@@ -45,6 +45,7 @@ import (
 	acp "github.com/ironpark/acp-go"
 	"github.com/ironpark/acp-go/acp1"
 	"github.com/ironpark/acp-go/acp2"
+	"github.com/ironpark/acp-go/internal/jsonrpc"
 	schemav1 "github.com/ironpark/acp-go/schema/v1"
 	schemav2 "github.com/ironpark/acp-go/schema/v2"
 )
@@ -136,6 +137,9 @@ func (r *ProtocolRouter) routeInitialize(data jsontext.Value) routingDecision {
 	selected, ok := r.highestCompatible(requested)
 	if !ok {
 		return reject(msg.ID, acp.UnsupportedProtocolVersion(uint16(requested), r.supported()...))
+	}
+	if selected == 2 && !jsonrpc.ValidRequestID(msg.ID) {
+		return reject(null, acp.InvalidRequest("ACP v2 request ids must be strings or integers"))
 	}
 
 	params, err := rewriteInitializeParams(msg.Params, requested, selected)

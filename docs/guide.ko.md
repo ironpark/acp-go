@@ -163,11 +163,11 @@ func (a *MyAgent) Prompt(ctx context.Context, params *acp1.PromptRequest) (*acp1
     })
 }
 
-// RunTurnResponse는 usage처럼 stop reason 외의 필드가 있는 응답용입니다.
+// RunTurnResponse는 메타데이터처럼 stop reason 외의 필드가 있는 응답용입니다.
 // 취소된 턴도 응답의 나머지 필드를 유지합니다.
 return a.RunTurnResponse(ctx, params.SessionID, func(ctx context.Context, s *MySession) (*acp1.PromptResponse, error) {
     reason, err := a.work(ctx, s)
-    return &acp1.PromptResponse{StopReason: reason, Usage: s.usage()}, err
+    return &acp1.PromptResponse{StopReason: reason, Meta: s.meta()}, err
 })
 ```
 

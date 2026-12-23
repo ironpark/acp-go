@@ -59,8 +59,8 @@ const (
 // stream, since the client need not have the session stream open yet, and so
 // do the requests that may name a session that is not active, such as
 // session/set_title, session/status, session/delete and session/archive.
-// The wire names are the same in every protocol version; tool_call/cancel and
-// terminal/cancel exist only in v2.
+// The wire names are the same in every protocol version; session/rewind,
+// tool_call/cancel and terminal/cancel exist only in v2.
 var sessionScopedMethods = map[string]bool{
 	"session/set_mode":          true,
 	"session/set_config_option": true,
@@ -90,6 +90,7 @@ type envelope struct {
 	Method string         `json:"method,omitzero"`
 	Params jsontext.Value `json:"params,omitzero"`
 	Result jsontext.Value `json:"result,omitzero"`
+	Error  jsontext.Value `json:"error,omitzero"`
 }
 
 func parseEnvelope(data jsontext.Value) (envelope, error) {

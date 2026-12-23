@@ -35,7 +35,6 @@ type (
 	ListSessionsResponse            = schema.ListSessionsResponse
 	DeleteSessionResponse           = schema.DeleteSessionResponse
 	ForkSessionResponse             = schema.ForkSessionResponse
-	RewindSessionResponse           = schema.RewindSessionResponse
 	ArchiveSessionResponse          = schema.ArchiveSessionResponse
 	UnarchiveSessionResponse        = schema.UnarchiveSessionResponse
 	SessionStatusResponse           = schema.SessionStatusResponse
@@ -65,7 +64,6 @@ type (
 	ListSessionsRequest             = schema.ListSessionsRequest
 	DeleteSessionRequest            = schema.DeleteSessionRequest
 	ForkSessionRequest              = schema.ForkSessionRequest
-	RewindSessionRequest            = schema.RewindSessionRequest
 	ArchiveSessionRequest           = schema.ArchiveSessionRequest
 	UnarchiveSessionRequest         = schema.UnarchiveSessionRequest
 	SessionStatusRequest            = schema.SessionStatusRequest
@@ -148,6 +146,7 @@ type (
 	CreateElicitationResponseDecline             = schema.CreateElicitationResponseDecline
 	CreateElicitationResponseVariant             = schema.CreateElicitationResponseVariant
 	CreateElicitationResponseVariants            = schema.CreateElicitationResponseVariants
+	CumulativeUsage                              = schema.CumulativeUsage
 	CursorAnchor                                 = schema.CursorAnchor
 	CursorAnchorAgentMessage                     = schema.CursorAnchorAgentMessage
 	CursorAnchorAgentThought                     = schema.CursorAnchorAgentThought
@@ -162,7 +161,6 @@ type (
 	CursorCapabilities                           = schema.CursorCapabilities
 	CursorForkCapabilities                       = schema.CursorForkCapabilities
 	CursorID                                     = schema.CursorID
-	CursorRewindCapabilities                     = schema.CursorRewindCapabilities
 	ElicitationCapabilities                      = schema.ElicitationCapabilities
 	ElicitationContentValue                      = schema.ElicitationContentValue
 	ElicitationContentValueAlternative           = schema.ElicitationContentValueAlternative
@@ -223,6 +221,7 @@ type (
 	MessageMCPResponseError                      = schema.MessageMCPResponseError
 	MessageMCPResponseResult                     = schema.MessageMCPResponseResult
 	Meta                                         = schema.Meta
+	ModelUsage                                   = schema.ModelUsage
 	MultiSelectItems                             = schema.MultiSelectItems
 	MultiSelectItemsCustom                       = schema.MultiSelectItemsCustom
 	MultiSelectItemsString                       = schema.MultiSelectItemsString
@@ -309,7 +308,6 @@ type (
 	SessionModeState                             = schema.SessionModeState
 	SessionOptionsCapabilities                   = schema.SessionOptionsCapabilities
 	SessionResumeCapabilities                    = schema.SessionResumeCapabilities
-	SessionRewindCapabilities                    = schema.SessionRewindCapabilities
 	SessionStatus                                = schema.SessionStatus
 	SessionStatusCapabilities                    = schema.SessionStatusCapabilities
 	SessionSystemPromptCapabilities              = schema.SessionSystemPromptCapabilities
@@ -333,8 +331,8 @@ type (
 	SessionUpdateSessionInfoUpdate               = schema.SessionUpdateSessionInfoUpdate
 	SessionUpdateSessionMessage                  = schema.SessionUpdateSessionMessage
 	SessionUpdateSessionMessageChunk             = schema.SessionUpdateSessionMessageChunk
-	SessionUpdateSessionRewound                  = schema.SessionUpdateSessionRewound
 	SessionUpdateSubagentUpdate                  = schema.SessionUpdateSubagentUpdate
+	SessionUpdateTokenUsage                      = schema.SessionUpdateTokenUsage
 	SessionUpdateToolCall                        = schema.SessionUpdateToolCall
 	SessionUpdateToolCallUpdate                  = schema.SessionUpdateToolCallUpdate
 	SessionUpdateUnknown                         = schema.SessionUpdateUnknown
@@ -364,6 +362,7 @@ type (
 	TerminalID                                   = schema.TerminalID
 	TextResourceContents                         = schema.TextResourceContents
 	TitledMultiSelectItems                       = schema.TitledMultiSelectItems
+	TokenUsageCapabilities                       = schema.TokenUsageCapabilities
 	ToolCallContent                              = schema.ToolCallContent
 	ToolCallContentContent                       = schema.ToolCallContentContent
 	ToolCallContentDiff                          = schema.ToolCallContentDiff

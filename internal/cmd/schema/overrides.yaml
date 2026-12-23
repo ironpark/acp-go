@@ -38,6 +38,7 @@ tristate:
     - SubagentUpdate.description
     - SubagentUpdate.state
     - SubagentUpdate.title
+    - UsageUpdate.cumulativeUsage
   v2:
     - AgentMessage._meta
     - AgentMessage.content
@@ -82,6 +83,7 @@ tristate:
     - ToolCallUpdate.title
     - UsageUpdate._meta
     - UsageUpdate.cost
+    - UsageUpdate.cumulativeUsage
     - UsageUpdate.size
     - UsageUpdate.used
     - UserMessage._meta

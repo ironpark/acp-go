@@ -224,7 +224,7 @@ func (m *SessionManager[T]) RunTurn(ctx context.Context, id SessionID, run func(
 }
 
 // RunTurnResponse is [SessionManager.RunTurn] for a turn whose response
-// carries more than a stop reason, such as token usage: run returns the whole
+// carries more than a stop reason, such as metadata: run returns the whole
 // response. Once [SessionManager.CancelSession] has cancelled the turn, the
 // response run returned is sent with [StopReasonCancelled], or a new one when
 // run returned none or failed:
@@ -232,7 +232,7 @@ func (m *SessionManager[T]) RunTurn(ctx context.Context, id SessionID, run func(
 //	func (a *myAgent) Prompt(ctx context.Context, params *acp1.PromptRequest) (*acp1.PromptResponse, error) {
 //		return a.RunTurnResponse(ctx, params.SessionID, func(ctx context.Context, s *session) (*acp1.PromptResponse, error) {
 //			reason, err := a.answer(ctx, s, params.Prompt)
-//			return &acp1.PromptResponse{StopReason: reason, Usage: s.usage()}, err
+//			return &acp1.PromptResponse{StopReason: reason, Meta: s.meta()}, err
 //		})
 //	}
 func (m *SessionManager[T]) RunTurnResponse(ctx context.Context, id SessionID, run func(ctx context.Context, session T) (*PromptResponse, error)) (*PromptResponse, error) {

@@ -169,11 +169,11 @@ func (a *MyAgent) Prompt(ctx context.Context, params *acp1.PromptRequest) (*acp1
     })
 }
 
-// RunTurnResponse is the same for a response with more than a stop reason, such as usage;
+// RunTurnResponse is the same for a response with more than a stop reason, such as metadata;
 // a cancelled turn keeps the response's other fields.
 return a.RunTurnResponse(ctx, params.SessionID, func(ctx context.Context, s *MySession) (*acp1.PromptResponse, error) {
     reason, err := a.work(ctx, s)
-    return &acp1.PromptResponse{StopReason: reason, Usage: s.usage()}, err
+    return &acp1.PromptResponse{StopReason: reason, Meta: s.meta()}, err
 })
 ```
 
