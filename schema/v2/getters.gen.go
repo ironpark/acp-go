@@ -317,6 +317,51 @@ func (x *CreateElicitationRequestURLSession) GetToolCallID() ToolCallID {
 	return zero
 }
 
+// GetInputTokens returns the value of InputTokens, or the zero value if x or InputTokens is nil.
+func (x *CumulativeUsage) GetInputTokens() uint64 {
+	if x != nil && x.InputTokens != nil {
+		return *x.InputTokens
+	}
+	var zero uint64
+	return zero
+}
+
+// GetOutputTokens returns the value of OutputTokens, or the zero value if x or OutputTokens is nil.
+func (x *CumulativeUsage) GetOutputTokens() uint64 {
+	if x != nil && x.OutputTokens != nil {
+		return *x.OutputTokens
+	}
+	var zero uint64
+	return zero
+}
+
+// GetThoughtTokens returns the value of ThoughtTokens, or the zero value if x or ThoughtTokens is nil.
+func (x *CumulativeUsage) GetThoughtTokens() uint64 {
+	if x != nil && x.ThoughtTokens != nil {
+		return *x.ThoughtTokens
+	}
+	var zero uint64
+	return zero
+}
+
+// GetCachedReadTokens returns the value of CachedReadTokens, or the zero value if x or CachedReadTokens is nil.
+func (x *CumulativeUsage) GetCachedReadTokens() uint64 {
+	if x != nil && x.CachedReadTokens != nil {
+		return *x.CachedReadTokens
+	}
+	var zero uint64
+	return zero
+}
+
+// GetCachedWriteTokens returns the value of CachedWriteTokens, or the zero value if x or CachedWriteTokens is nil.
+func (x *CumulativeUsage) GetCachedWriteTokens() uint64 {
+	if x != nil && x.CachedWriteTokens != nil {
+		return *x.CachedWriteTokens
+	}
+	var zero uint64
+	return zero
+}
+
 // GetFork returns Fork, or nil if x is nil.
 func (x *CursorCapabilities) GetFork() *CursorForkCapabilities {
 	if x == nil {
@@ -761,76 +806,12 @@ func (x *Icon) GetTheme() IconTheme {
 	return zero
 }
 
-// GetUsage returns Usage, or nil if x is nil.
-func (x *IdleStateUpdateCancelled) GetUsage() *Usage {
-	if x == nil {
-		return nil
-	}
-	return x.Usage
-}
-
-// GetUsage returns Usage, or nil if x is nil.
-func (x *IdleStateUpdateCustom) GetUsage() *Usage {
-	if x == nil {
-		return nil
-	}
-	return x.Usage
-}
-
-// GetUsage returns Usage, or nil if x is nil.
-func (x *IdleStateUpdateEndTurn) GetUsage() *Usage {
-	if x == nil {
-		return nil
-	}
-	return x.Usage
-}
-
 // GetError returns Error, or nil if x is nil.
 func (x *IdleStateUpdateError) GetError() *Error {
 	if x == nil {
 		return nil
 	}
 	return x.Error
-}
-
-// GetUsage returns Usage, or nil if x is nil.
-func (x *IdleStateUpdateError) GetUsage() *Usage {
-	if x == nil {
-		return nil
-	}
-	return x.Usage
-}
-
-// GetUsage returns Usage, or nil if x is nil.
-func (x *IdleStateUpdateMaxTokens) GetUsage() *Usage {
-	if x == nil {
-		return nil
-	}
-	return x.Usage
-}
-
-// GetUsage returns Usage, or nil if x is nil.
-func (x *IdleStateUpdateMaxTurnRequests) GetUsage() *Usage {
-	if x == nil {
-		return nil
-	}
-	return x.Usage
-}
-
-// GetUsage returns Usage, or nil if x is nil.
-func (x *IdleStateUpdateRefusal) GetUsage() *Usage {
-	if x == nil {
-		return nil
-	}
-	return x.Usage
-}
-
-// GetUsage returns Usage, or nil if x is nil.
-func (x *IdleStateUpdateUntagged) GetUsage() *Usage {
-	if x == nil {
-		return nil
-	}
-	return x.Usage
 }
 
 // GetTitle returns the value of Title, or the zero value if x or Title is nil.
@@ -1764,6 +1745,15 @@ func (x *SessionUpdateTerminalUpdate) GetMeta() Meta {
 	return v
 }
 
+// GetModel returns the value of Model, or the zero value if x or Model is nil.
+func (x *SessionUpdateTokenUsage) GetModel() string {
+	if x != nil && x.Model != nil {
+		return *x.Model
+	}
+	var zero string
+	return zero
+}
+
 // GetName returns the value of Name, or the zero value if x is nil or Name is absent or null.
 func (x *SessionUpdateToolCallUpdate) GetName() string {
 	if x == nil {
@@ -1868,6 +1858,16 @@ func (x *SessionUpdateUsageUpdate) GetSize() uint64 {
 func (x *SessionUpdateUsageUpdate) GetCost() *Cost {
 	if x != nil {
 		if v, ok := x.Cost.Get(); ok {
+			return &v
+		}
+	}
+	return nil
+}
+
+// GetCumulativeUsage returns a copy of CumulativeUsage, or nil if x is nil or CumulativeUsage is absent or null.
+func (x *SessionUpdateUsageUpdate) GetCumulativeUsage() *CumulativeUsage {
+	if x != nil {
+		if v, ok := x.CumulativeUsage.Get(); ok {
 			return &v
 		}
 	}
@@ -2050,6 +2050,24 @@ func (x *ToolCallUpdate) GetMeta() Meta {
 	}
 	v, _ := x.Meta.Get()
 	return v
+}
+
+// GetInputTokens returns the value of InputTokens, or the zero value if x or InputTokens is nil.
+func (x *Usage) GetInputTokens() uint64 {
+	if x != nil && x.InputTokens != nil {
+		return *x.InputTokens
+	}
+	var zero uint64
+	return zero
+}
+
+// GetOutputTokens returns the value of OutputTokens, or the zero value if x or OutputTokens is nil.
+func (x *Usage) GetOutputTokens() uint64 {
+	if x != nil && x.OutputTokens != nil {
+		return *x.OutputTokens
+	}
+	var zero uint64
+	return zero
 }
 
 // GetThoughtTokens returns the value of ThoughtTokens, or the zero value if x or ThoughtTokens is nil.

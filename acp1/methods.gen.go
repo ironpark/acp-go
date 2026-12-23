@@ -106,31 +106,6 @@ type SessionForker interface {
 	ForkSession(ctx context.Context, params *ForkSessionRequest) (*ForkSessionResponse, error)
 }
 
-// SessionRewinder handles session/rewind. No agent capability advertises it:
-// each session cursor the client may rewind to carries capabilities.rewind,
-// which the agent advertises, along with the session_rewound update, only to a
-// client that advertises session.rewind.
-//
-// Remove the session's history after the position of the cursor cursorId
-// names; the session keeps its id and the history before it. A rewind starts
-// no work and does not restore files. Refuse with [acp.InvalidParams] a
-// cursorId the agent did not announce on the session, no longer accepts, or
-// whose capabilities do not include rewind. When a prompt turn runs on
-// the session, cancel it as session/cancel would, then rewind, and stop
-// background work the removed history started.
-//
-// Send session_rewound before the response, on every connection where the
-// session is active. It invalidates the cursor it names and every cursor
-// anchored to a removed entity; send no cursor_update for them and no update
-// for a removed entity. A rewind the agent starts on its own, such as for an
-// undo command, sends the same update; avoid one for a client without
-// session.rewind.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
-type SessionRewinder interface {
-	RewindSession(ctx context.Context, params *RewindSessionRequest) (*RewindSessionResponse, error)
-}
-
 // SessionResumer handles session/resume, continuing a session without
 // replaying its history.
 //
@@ -174,15 +149,19 @@ type SessionStatusReader interface {
 
 // SessionOptionsReader handles session/options, which reports the config
 // options a session would start with, without creating or resuming one. It
-// must not send session updates, list the session or change an existing one.
+// must not send session updates, list the session or change an existing one,
+// and should not connect to MCP servers.
 // With a session id it answers what session/load or session/resume would for that
-// session, and an unknown session is refused with [acp.SessionNotFound]. An
-// agent that advertises it also accepts the initial config option values a
-// client sends on session setup requests.
+// session, which does not have to be active on the connection; an unknown
+// session is refused with [acp.SessionNotFound].
+//
+// An agent that advertises it also accepts the initial config option values a
+// client sends in ConfigOptions of a session setup request. Refuse a malformed
+// entry or a repeated configId with [acp.InvalidParams]. Apply the others in
+// order, ignoring one with an unknown configId, another option's type or a value
+// the option does not accept, and return the values the session actually has.
 //
 // [CapabilitiesOf] advertises it with the `sessionCapabilities.options` agent capability.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 type SessionOptionsReader interface {
 	GetSessionOptions(ctx context.Context, params *SessionOptionsRequest) (*SessionOptionsResponse, error)
 }
@@ -490,15 +469,6 @@ func (c *ClientSideConnection) ForkSession(ctx context.Context, params *ForkSess
 	return acpconn.Call[ForkSessionResponse](ctx, c.conn, schema.AgentMethodsSessionFork, params)
 }
 
-// RewindSession removes a session's history after a session cursor that
-// advertises capabilities.rewind. The session_rewound update arrives before
-// the response.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
-func (c *ClientSideConnection) RewindSession(ctx context.Context, params *RewindSessionRequest) (*RewindSessionResponse, error) {
-	return acpconn.Call[RewindSessionResponse](ctx, c.conn, schema.AgentMethodsSessionRewind, params)
-}
-
 // ResumeSession continues a session without replaying its history.
 func (c *ClientSideConnection) ResumeSession(ctx context.Context, params *ResumeSessionRequest) (*ResumeSessionResponse, error) {
 	return acpconn.Call[ResumeSessionResponse](ctx, c.conn, schema.AgentMethodsSessionResume, params)
@@ -535,8 +505,6 @@ func (c *ClientSideConnection) GetSessionStatus(ctx context.Context, params *Ses
 // GetSessionOptions asks which config options a session would start with,
 // without creating or resuming one. The answer is a snapshot; the session
 // setup response has the options the session actually starts with.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
 func (c *ClientSideConnection) GetSessionOptions(ctx context.Context, params *SessionOptionsRequest) (*SessionOptionsResponse, error) {
 	return acpconn.Call[SessionOptionsResponse](ctx, c.conn, schema.AgentMethodsSessionOptions, params)
 }
@@ -719,10 +687,6 @@ func (c *AgentSideConnection) handleRequest(ctx context.Context, method string, 
 	case schema.AgentMethodsSessionFork:
 		if h, ok := c.agent.(SessionForker); ok {
 			return acpconn.Request(ctx, schema.Validated(), params, h.ForkSession)
-		}
-	case schema.AgentMethodsSessionRewind:
-		if h, ok := c.agent.(SessionRewinder); ok {
-			return acpconn.Request(ctx, schema.Validated(), params, h.RewindSession)
 		}
 	case schema.AgentMethodsSessionResume:
 		if h, ok := c.agent.(SessionResumer); ok {

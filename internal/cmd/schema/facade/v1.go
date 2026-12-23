@@ -130,36 +130,6 @@ original history.`,
 			}},
 		},
 		{
-			Interface:    "SessionRewinder",
-			NoCapability: true,
-			Experimental: true,
-			Doc: `SessionRewinder handles session/rewind. No agent capability advertises it:
-each session cursor the client may rewind to carries capabilities.rewind,
-which the agent advertises, along with the session_rewound update, only to a
-client that advertises session.rewind.
-
-Remove the session's history after the position of the cursor cursorId
-names; the session keeps its id and the history before it. A rewind starts
-no work and does not restore files. Refuse with [acp.InvalidParams] a
-cursorId the agent did not announce on the session, no longer accepts, or
-whose capabilities do not include rewind. When a prompt turn runs on
-the session, cancel it as session/cancel would, then rewind, and stop
-background work the removed history started.
-
-Send session_rewound before the response, on every connection where the
-session is active. It invalidates the cursor it names and every cursor
-anchored to a removed entity; send no cursor_update for them and no update
-for a removed entity. A rewind the agent starts on its own, such as for an
-undo command, sends the same update; avoid one for a client without
-session.rewind.`,
-			Methods: []Method{{
-				Wire: "session/rewind", Name: "RewindSession", Params: "RewindSessionRequest", Response: "RewindSessionResponse",
-				CallDoc: `RewindSession removes a session's history after a session cursor that
-advertises capabilities.rewind. The session_rewound update arrives before
-the response.`,
-			}},
-		},
-		{
 			Interface:  "SessionResumer",
 			Capability: "sessionCapabilities.resume",
 			Doc: `SessionResumer handles session/resume, continuing a session without
@@ -209,16 +179,21 @@ answer is a snapshot; treat a status you do not recognize as saved.`,
 			}},
 		},
 		{
-			Interface:    "SessionOptionsReader",
-			Capability:   "sessionCapabilities.options",
-			Experimental: true,
+			Interface:  "SessionOptionsReader",
+			Capability: "sessionCapabilities.options",
 			Doc: `SessionOptionsReader handles session/options, which reports the config
 options a session would start with, without creating or resuming one. It
-must not send session updates, list the session or change an existing one.
+must not send session updates, list the session or change an existing one,
+and should not connect to MCP servers.
 With a session id it answers what session/load or session/resume would for that
-session, and an unknown session is refused with [acp.SessionNotFound]. An
-agent that advertises it also accepts the initial config option values a
-client sends on session setup requests.`,
+session, which does not have to be active on the connection; an unknown
+session is refused with [acp.SessionNotFound].
+
+An agent that advertises it also accepts the initial config option values a
+client sends in ConfigOptions of a session setup request. Refuse a malformed
+entry or a repeated configId with [acp.InvalidParams]. Apply the others in
+order, ignoring one with an unknown configId, another option's type or a value
+the option does not accept, and return the values the session actually has.`,
 			Methods: []Method{{
 				Wire: "session/options", Name: "GetSessionOptions", Params: "SessionOptionsRequest", Response: "SessionOptionsResponse",
 				CallDoc: `GetSessionOptions asks which config options a session would start with,

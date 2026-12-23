@@ -1660,5 +1660,364 @@
       "used": null,
       "sessionUpdate": "usage_update"
     }
+  },
+  {
+    "schema": "zUsage",
+    "input": {
+      "totalTokens": 10
+    },
+    "success": true,
+    "output": {
+      "totalTokens": 10
+    }
+  },
+  {
+    "schema": "zUsage",
+    "input": {
+      "totalTokens": 10,
+      "inputTokens": 8,
+      "outputTokens": 2,
+      "thoughtTokens": 1,
+      "cachedReadTokens": 3,
+      "cachedWriteTokens": 0
+    },
+    "success": true,
+    "output": {
+      "totalTokens": 10,
+      "inputTokens": 8,
+      "outputTokens": 2,
+      "thoughtTokens": 1,
+      "cachedReadTokens": 3,
+      "cachedWriteTokens": 0
+    }
+  },
+  {
+    "schema": "zUsage",
+    "input": {
+      "totalTokens": 10,
+      "inputTokens": null
+    },
+    "success": true,
+    "output": {
+      "totalTokens": 10,
+      "inputTokens": null
+    }
+  },
+  {
+    "schema": "zUsage",
+    "input": {
+      "inputTokens": 1
+    },
+    "success": false
+  },
+  {
+    "schema": "zUsage",
+    "input": {
+      "totalTokens": -1
+    },
+    "success": false
+  },
+  {
+    "schema": "zUsage",
+    "input": {
+      "totalTokens": 1.5
+    },
+    "success": false
+  },
+  {
+    "schema": "zUsage",
+    "input": {
+      "totalTokens": 10,
+      "outputTokens": "x"
+    },
+    "success": true,
+    "output": {
+      "totalTokens": 10
+    }
+  },
+  {
+    "schema": "zCumulativeUsage",
+    "input": {
+      "totalTokens": 10,
+      "inputTokens": 8,
+      "outputTokens": 2,
+      "thoughtTokens": 1,
+      "cachedReadTokens": 3,
+      "cachedWriteTokens": 0,
+      "models": [
+        {
+          "model": "m",
+          "usage": {
+            "totalTokens": 10
+          }
+        }
+      ]
+    },
+    "success": true,
+    "output": {
+      "totalTokens": 10,
+      "inputTokens": 8,
+      "outputTokens": 2,
+      "thoughtTokens": 1,
+      "cachedReadTokens": 3,
+      "cachedWriteTokens": 0,
+      "models": [
+        {
+          "model": "m",
+          "usage": {
+            "totalTokens": 10
+          }
+        }
+      ]
+    }
+  },
+  {
+    "schema": "zCumulativeUsage",
+    "input": {
+      "totalTokens": 10,
+      "models": null
+    },
+    "success": true,
+    "output": {
+      "totalTokens": 10,
+      "models": null
+    }
+  },
+  {
+    "schema": "zCumulativeUsage",
+    "input": {
+      "totalTokens": 10,
+      "models": [
+        {
+          "model": "m"
+        },
+        {
+          "model": "n",
+          "usage": {
+            "totalTokens": 10
+          }
+        }
+      ]
+    },
+    "success": true,
+    "output": {
+      "totalTokens": 10
+    }
+  },
+  {
+    "schema": "zCumulativeUsage",
+    "input": {
+      "models": []
+    },
+    "success": false
+  },
+  {
+    "schema": "zModelUsage",
+    "input": {
+      "model": "m",
+      "usage": {
+        "totalTokens": 10
+      }
+    },
+    "success": true,
+    "output": {
+      "model": "m",
+      "usage": {
+        "totalTokens": 10
+      }
+    }
+  },
+  {
+    "schema": "zModelUsage",
+    "input": {
+      "usage": {
+        "totalTokens": 10
+      }
+    },
+    "success": false
+  },
+  {
+    "schema": "zModelUsage",
+    "input": {
+      "model": "m",
+      "usage": {}
+    },
+    "success": false
+  },
+  {
+    "schema": "zTokenUsage",
+    "input": {
+      "usage": {
+        "totalTokens": 10
+      }
+    },
+    "success": true,
+    "output": {
+      "usage": {
+        "totalTokens": 10
+      }
+    }
+  },
+  {
+    "schema": "zTokenUsage",
+    "input": {
+      "usage": {
+        "totalTokens": 10,
+        "inputTokens": 8,
+        "outputTokens": 2,
+        "thoughtTokens": 1,
+        "cachedReadTokens": 3,
+        "cachedWriteTokens": 0
+      },
+      "model": "m"
+    },
+    "success": true,
+    "output": {
+      "usage": {
+        "totalTokens": 10,
+        "inputTokens": 8,
+        "outputTokens": 2,
+        "thoughtTokens": 1,
+        "cachedReadTokens": 3,
+        "cachedWriteTokens": 0
+      },
+      "model": "m"
+    }
+  },
+  {
+    "schema": "zTokenUsage",
+    "input": {
+      "usage": {
+        "totalTokens": 10
+      },
+      "model": null
+    },
+    "success": true,
+    "output": {
+      "usage": {
+        "totalTokens": 10
+      },
+      "model": null
+    }
+  },
+  {
+    "schema": "zTokenUsage",
+    "input": {
+      "model": "m"
+    },
+    "success": false
+  },
+  {
+    "schema": "zSessionUpdate",
+    "input": {
+      "sessionUpdate": "token_usage",
+      "usage": {
+        "totalTokens": 10
+      },
+      "model": "m"
+    },
+    "success": true,
+    "output": {
+      "usage": {
+        "totalTokens": 10
+      },
+      "model": "m",
+      "sessionUpdate": "token_usage"
+    }
+  },
+  {
+    "schema": "zSessionUpdate",
+    "input": {
+      "sessionUpdate": "token_usage"
+    },
+    "success": false
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "used": 1,
+      "size": 2,
+      "cumulativeUsage": {
+        "totalTokens": 10
+      }
+    },
+    "success": true,
+    "output": {
+      "used": 1,
+      "size": 2,
+      "cumulativeUsage": {
+        "totalTokens": 10
+      }
+    }
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "used": 1,
+      "size": 2,
+      "cumulativeUsage": null
+    },
+    "success": true,
+    "output": {
+      "used": 1,
+      "size": 2,
+      "cumulativeUsage": null
+    }
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "used": 1,
+      "size": 2,
+      "cumulativeUsage": {}
+    },
+    "success": true,
+    "output": {
+      "used": 1,
+      "size": 2
+    }
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "used": 1,
+      "size": 2
+    },
+    "success": true,
+    "output": {
+      "used": 1,
+      "size": 2
+    }
+  },
+  {
+    "schema": "zUsageUpdate",
+    "input": {
+      "cumulativeUsage": {
+        "totalTokens": 10
+      }
+    },
+    "success": true,
+    "output": {
+      "cumulativeUsage": {
+        "totalTokens": 10
+      }
+    }
+  },
+  {
+    "schema": "zSessionUpdate",
+    "input": {
+      "sessionUpdate": "state_update",
+      "state": "idle",
+      "stopReason": "end_turn",
+      "usage": {
+        "totalTokens": 10
+      }
+    },
+    "success": true,
+    "output": {
+      "stopReason": "end_turn",
+      "state": "idle",
+      "sessionUpdate": "state_update"
+    }
   }
 ]

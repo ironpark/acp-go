@@ -6,6 +6,47 @@ All notable changes to this module are recorded here. The format follows
 
 ## [Unreleased]
 
+### Schema
+
+- Pinned the TypeScript SDK at `8eb76ba` (2.16.0). The ACP schema moves to **v1.39.1**, and v2 to
+  **2.0.0-beta.9**.
+- **Stabilized upstream:** `session/options`, its capability and the initial `configOptions` of the
+  session setup requests, in both versions. `SessionOptionsReader` loses the `Experimental:` note,
+  and its docs state which entries an agent refuses and which it ignores.
+- **Token usage (unstable):** the `token_usage` session update, `CumulativeUsage`, `ModelUsage`,
+  and `cumulativeUsage` on `usage_update`, an `optional.Value` since absent and null differ. v1
+  has the client `session.tokenUsage` capability; an agent sends `token_usage` only to a client
+  that advertises it.
+- Reference fixtures gain 53 cases for token usage and the removed members, checked against Zod
+  4.6.7 together with the existing ones, of which only those for v1 rewind changed; the evaluator
+  snapshots are rewritten.
+
+### Breaking
+
+- **v1 session rewind is gone**, as upstream made it v2-only: `acp1.SessionRewinder`,
+  `ClientSession.Rewind`, `SessionStream.SendRewound`, the `session_rewound` update and the
+  `rewind` capabilities. `acp2` keeps them, and v1 keeps session cursors and forking at one.
+- `acp1.PromptResponse.Usage` and the `Usage` of every `IdleStateUpdate` variant, in both versions,
+  are gone. Report tokens with `SessionStream.SendTokenUsage` or `cumulativeUsage` instead.
+- `Usage.InputTokens` and `Usage.OutputTokens` are pointers: only `TotalTokens` is required.
+
+### Added
+
+- `acp1`/`acp2`: `SessionStream.SendTokenUsage` reports the tokens of one completed model call.
+
+### Fixed
+
+- **`acp2` refuses a request whose id is null, fractional or not a string or number** with `-32600`
+  and a null id, as v2 requires, instead of serving it. `router` does the same for an `initialize`
+  that selects v2, and the HTTP server returns that error as the reply to the POST. v1, which
+  allows a null id, is unchanged.
+- `acphttp.ClientTransport` delivers the agent's error when a server rejects `initialize` without
+  creating a connection, and stays open so `initialize` can be sent again (upstream #412). It
+  failed with a missing `Acp-Connection-Id` header.
+- The v2 `SessionManager` refuses a relative `cwd` in `session/list` with `-32602`.
+- The protocol support tables list `quota/status`, `quota/status_update` and v2's
+  `session/rewind`, and no longer call stable methods unstable.
+
 ### Changed
 
 - `acpmcp` requires `github.com/ironpark/acp-go v0.9.0` and is tagged `acpmcp/v0.3.0`, carrying

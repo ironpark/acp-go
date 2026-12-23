@@ -253,6 +253,10 @@ var (
 		zodRefCursorToolCallAnchor,
 		zodObject_f47d5a05,
 	}}
+	zodIntersection_db4e0c57 = &zod.Rule{Kind: zod.KindIntersection, Members: []*zod.Rule{
+		zodRefTokenUsage,
+		zodObject_5c76f6c7,
+	}}
 	zodIntersection_dec7c1a2 = &zod.Rule{Kind: zod.KindIntersection, Members: []*zod.Rule{
 		zodRefCursorCompactionAnchor,
 		zodObject_1036dd89,
@@ -328,6 +332,7 @@ var (
 	zodLiteral_6221d27f                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"string"`)}
 	zodLiteral_6380b3e6                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"unknown"`)}
 	zodLiteral_69a8b4fc                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"running"`)}
+	zodLiteral_6b05e0a2                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"token_usage"`)}
 	zodLiteral_6c1f95b5                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"requires_action"`)}
 	zodLiteral_70ec2e4b                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"plan_update"`)}
 	zodLiteral_768c61d2                = &zod.Rule{Kind: zod.KindLiteral, Value: jsontext.Value(`"diff"`)}
@@ -442,6 +447,7 @@ var (
 		{Name: "value", Schema: &zod.Rule{Kind: zod.KindBoolean}},
 	}}
 	zodObject_5a0172e4 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "state", Schema: zodLiteral_6c1f95b5}}}
+	zodObject_5c76f6c7 = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "sessionUpdate", Schema: zodLiteral_6b05e0a2}}}
 	zodObject_5d7fcfdf = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "sessionUpdate", Schema: zodLiteral_a98e70b0}}}
 	zodObject_643d619a = &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "configOptions", Schema: zodCatchOptionalSkipArray_bca03624},
@@ -638,12 +644,14 @@ var (
 	zodRefTerminalUpdate                  = &zod.Rule{Kind: zod.KindRef, Ref: "zTerminalUpdate"}
 	zodRefTextCommandInput                = &zod.Rule{Kind: zod.KindRef, Ref: "zTextCommandInput"}
 	zodRefTextContent                     = &zod.Rule{Kind: zod.KindRef, Ref: "zTextContent"}
+	zodRefTokenUsage                      = &zod.Rule{Kind: zod.KindRef, Ref: "zTokenUsage"}
 	zodRefToolCallContent                 = &zod.Rule{Kind: zod.KindRef, Ref: "zToolCallContent"}
 	zodRefToolCallContentChunk            = &zod.Rule{Kind: zod.KindRef, Ref: "zToolCallContentChunk"}
 	zodRefToolCallId                      = &zod.Rule{Kind: zod.KindRef, Ref: "zToolCallId"}
 	zodRefToolCallPermissionSubject       = &zod.Rule{Kind: zod.KindRef, Ref: "zToolCallPermissionSubject"}
 	zodRefToolCallUpdate                  = &zod.Rule{Kind: zod.KindRef, Ref: "zToolCallUpdate"}
 	zodRefUnknownStateUpdate              = &zod.Rule{Kind: zod.KindRef, Ref: "zUnknownStateUpdate"}
+	zodRefUsage                           = &zod.Rule{Kind: zod.KindRef, Ref: "zUsage"}
 	zodRefUsageUpdate                     = &zod.Rule{Kind: zod.KindRef, Ref: "zUsageUpdate"}
 	zodRefUserMessage                     = &zod.Rule{Kind: zod.KindRef, Ref: "zUserMessage"}
 	zodRequiredCatchSkipArrayRef_2b9c82f2 = &zod.Rule{Kind: zod.KindRequiredCatch, Inner: zodSkipArrayRef_a0735c8f, Value: jsontext.Value(`[]`)}
@@ -1014,6 +1022,16 @@ var zodSchemas = zod.Link(zod.Registry{
 		}},
 		zodObject_d1186e2e,
 	}}, Tag: "action", Tags: []string{"accept", "cancel", "decline"}},
+	"zCumulativeUsage": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "totalTokens", Schema: zodGteWideInt_2d0d28a6},
+		{Name: "inputTokens", Schema: zodCatchNullishGte_69915baa},
+		{Name: "outputTokens", Schema: zodCatchNullishGte_69915baa},
+		{Name: "thoughtTokens", Schema: zodCatchNullishGte_69915baa},
+		{Name: "cachedReadTokens", Schema: zodCatchNullishGte_69915baa},
+		{Name: "cachedWriteTokens", Schema: zodCatchNullishGte_69915baa},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
+		{Name: "models", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindArray, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zModelUsage"}}}}},
+	}},
 	"zCursorAnchor": &zod.Rule{Kind: zod.KindPreserve, Inner: &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
 		&zod.Rule{Kind: zod.KindIntersection, Members: []*zod.Rule{
 			zodRefCursorMessageAnchor,
@@ -1255,7 +1273,6 @@ var zodSchemas = zod.Link(zod.Registry{
 			&zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "stopReason", Schema: &zod.Rule{Kind: zod.KindOptional, Inner: &zod.Rule{Kind: zod.KindNull}}}}},
 		}},
 		&zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
-			{Name: "usage", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zUsage"}}}},
 			{Name: "background", Schema: zodCatchNullishArray_38a4855f},
 			{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 			{Name: "stopReason", Schema: zodCatchNullishString_3d5fc11d},
@@ -1402,6 +1419,11 @@ var zodSchemas = zod.Link(zod.Registry{
 			{Name: "error", Schema: &zod.Rule{Kind: zod.KindRef, Ref: "zMcpError"}},
 			{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 		}},
+	}},
+	"zModelUsage": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "model", Schema: &zod.Rule{Kind: zod.KindString}},
+		{Name: "usage", Schema: zodRefUsage},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
 	"zMultiSelectItems": &zod.Rule{Kind: zod.KindPreserve, Inner: &zod.Rule{Kind: zod.KindUnion, Members: []*zod.Rule{
 		zodIntersection_5b712eae,
@@ -1882,11 +1904,12 @@ var zodSchemas = zod.Link(zod.Registry{
 		zodIntersection_accc9235,
 		zodIntersection_98b43b75,
 		zodIntersection_d1af9feb,
+		zodIntersection_db4e0c57,
 		zodIntersection_ebb1e5a0,
 		zodIntersection_67dec401,
 		zodIntersection_5db84867,
-		&zod.Rule{Kind: zod.KindExcludeTags, Inner: &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "sessionUpdate", Schema: &zod.Rule{Kind: zod.KindString}}}}, Tag: "sessionUpdate", Tags: []string{"agent_message", "agent_message_chunk", "agent_thought", "agent_thought_chunk", "available_commands_update", "compaction_summary_chunk", "compaction_update", "config_option_update", "cursor_update", "notice", "plan_removed", "plan_update", "prompt_suggestions_update", "replay_complete", "session_info_update", "session_message", "session_message_chunk", "session_rewound", "state_update", "subagent_update", "terminal_output_chunk", "terminal_update", "tool_call_content_chunk", "tool_call_update", "usage_update", "user_message", "user_message_chunk"}},
-	}}, Tag: "sessionUpdate", Tags: []string{"agent_message", "agent_message_chunk", "agent_thought", "agent_thought_chunk", "available_commands_update", "compaction_summary_chunk", "compaction_update", "config_option_update", "cursor_update", "notice", "plan_removed", "plan_update", "prompt_suggestions_update", "replay_complete", "session_info_update", "session_message", "session_message_chunk", "session_rewound", "state_update", "subagent_update", "terminal_output_chunk", "terminal_update", "tool_call_content_chunk", "tool_call_update", "usage_update", "user_message", "user_message_chunk"}},
+		&zod.Rule{Kind: zod.KindExcludeTags, Inner: &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{{Name: "sessionUpdate", Schema: &zod.Rule{Kind: zod.KindString}}}}, Tag: "sessionUpdate", Tags: []string{"agent_message", "agent_message_chunk", "agent_thought", "agent_thought_chunk", "available_commands_update", "compaction_summary_chunk", "compaction_update", "config_option_update", "cursor_update", "notice", "plan_removed", "plan_update", "prompt_suggestions_update", "replay_complete", "session_info_update", "session_message", "session_message_chunk", "session_rewound", "state_update", "subagent_update", "terminal_output_chunk", "terminal_update", "token_usage", "tool_call_content_chunk", "tool_call_update", "usage_update", "user_message", "user_message_chunk"}},
+	}}, Tag: "sessionUpdate", Tags: []string{"agent_message", "agent_message_chunk", "agent_thought", "agent_thought_chunk", "available_commands_update", "compaction_summary_chunk", "compaction_update", "config_option_update", "cursor_update", "notice", "plan_removed", "plan_update", "prompt_suggestions_update", "replay_complete", "session_info_update", "session_message", "session_message_chunk", "session_rewound", "state_update", "subagent_update", "terminal_output_chunk", "terminal_update", "token_usage", "tool_call_content_chunk", "tool_call_update", "usage_update", "user_message", "user_message_chunk"}},
 	"zSetProviderRequest": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "providerId", Schema: zodRefProviderId},
 		{Name: "apiType", Schema: zodRefLlmProtocol},
@@ -2035,6 +2058,11 @@ var zodSchemas = zod.Link(zod.Registry{
 		{Name: "anyOf", Schema: zodMinArrayRef_bc7791c3},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}}, Tags: []string{"type"}},
+	"zTokenUsage": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
+		{Name: "usage", Schema: zodRefUsage},
+		{Name: "model", Schema: zodCatchNullishString_3d5fc11d},
+		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
+	}},
 	"zToolCallCancelCapabilities": zodObject_d1186e2e,
 	"zToolCallCapabilities": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "cancel", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zToolCallCancelCapabilities"}}}},
@@ -2112,8 +2140,8 @@ var zodSchemas = zod.Link(zod.Registry{
 	}},
 	"zUsage": &zod.Rule{Kind: zod.KindObject, Fields: []zod.Field{
 		{Name: "totalTokens", Schema: zodGteWideInt_2d0d28a6},
-		{Name: "inputTokens", Schema: zodGteWideInt_2d0d28a6},
-		{Name: "outputTokens", Schema: zodGteWideInt_2d0d28a6},
+		{Name: "inputTokens", Schema: zodCatchNullishGte_69915baa},
+		{Name: "outputTokens", Schema: zodCatchNullishGte_69915baa},
 		{Name: "thoughtTokens", Schema: zodCatchNullishGte_69915baa},
 		{Name: "cachedReadTokens", Schema: zodCatchNullishGte_69915baa},
 		{Name: "cachedWriteTokens", Schema: zodCatchNullishGte_69915baa},
@@ -2123,6 +2151,7 @@ var zodSchemas = zod.Link(zod.Registry{
 		{Name: "used", Schema: zodNullishGteWideInt_7f2634f1},
 		{Name: "size", Schema: zodNullishGteWideInt_7f2634f1},
 		{Name: "cost", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zCost"}}}},
+		{Name: "cumulativeUsage", Schema: &zod.Rule{Kind: zod.KindCatch, Inner: &zod.Rule{Kind: zod.KindNullish, Inner: &zod.Rule{Kind: zod.KindRef, Ref: "zCumulativeUsage"}}}},
 		{Name: "_meta", Schema: zodCatchNullishRecord_e9d5f1a4},
 	}},
 	"zUserMessage": zodObject_6d770b73,
@@ -2182,6 +2211,7 @@ var zodSchemas = zod.Link(zod.Registry{
 	"zTerminalUpdate&sessionUpdate=\"terminal_update\"":                    zodIntersection_53c4a939,
 	"zTextCommandInput&type=\"text\"":                                      zodIntersection_bc4ac6cc,
 	"zTextContent&type=\"text\"":                                           zodIntersection_67029bdd,
+	"zTokenUsage&sessionUpdate=\"token_usage\"":                            zodIntersection_db4e0c57,
 	"zToolCallContentChunk&sessionUpdate=\"tool_call_content_chunk\"":      zodIntersection_e944662a,
 	"zToolCallPermissionSubject&type=\"tool_call\"":                        zodIntersection_291e98a2,
 	"zUnknownStateUpdate&state=\"unknown\"":                                zodIntersection_2822ce95,
@@ -2237,6 +2267,7 @@ var zodTypes = map[reflect.Type]string{
 	reflect.TypeFor[Cost]():                                         "zCost",
 	reflect.TypeFor[CreateElicitationRequest]():                     "zCreateElicitationRequest",
 	reflect.TypeFor[CreateElicitationResponse]():                    "zCreateElicitationResponse",
+	reflect.TypeFor[CumulativeUsage]():                              "zCumulativeUsage",
 	reflect.TypeFor[CursorAnchor]():                                 "zCursorAnchor",
 	reflect.TypeFor[CursorAnchorPosition]():                         "zCursorAnchorPosition",
 	reflect.TypeFor[CursorCapabilities]():                           "zCursorCapabilities",
@@ -2307,6 +2338,7 @@ var zodTypes = map[reflect.Type]string{
 	reflect.TypeFor[MessageMCPNotification]():                       "zMessageMcpNotification",
 	reflect.TypeFor[MessageMCPRequest]():                            "zMessageMcpRequest",
 	reflect.TypeFor[MessageMCPResponse]():                           "zMessageMcpResponse",
+	reflect.TypeFor[ModelUsage]():                                   "zModelUsage",
 	reflect.TypeFor[MultiSelectItems]():                             "zMultiSelectItems",
 	reflect.TypeFor[NewSessionRequest]():                            "zNewSessionRequest",
 	reflect.TypeFor[NewSessionResponse]():                           "zNewSessionResponse",
@@ -2487,6 +2519,7 @@ var zodTypes = map[reflect.Type]string{
 	reflect.TypeFor[SessionUpdateTerminalUpdate]():                  "zTerminalUpdate&sessionUpdate=\"terminal_update\"",
 	reflect.TypeFor[AvailableCommandInputText]():                    "zTextCommandInput&type=\"text\"",
 	reflect.TypeFor[ContentBlockText]():                             "zTextContent&type=\"text\"",
+	reflect.TypeFor[SessionUpdateTokenUsage]():                      "zTokenUsage&sessionUpdate=\"token_usage\"",
 	reflect.TypeFor[SessionUpdateToolCallContentChunk]():            "zToolCallContentChunk&sessionUpdate=\"tool_call_content_chunk\"",
 	reflect.TypeFor[RequestPermissionSubjectToolCall]():             "zToolCallPermissionSubject&type=\"tool_call\"",
 	reflect.TypeFor[StateUpdateUnknown]():                           "zUnknownStateUpdate&state=\"unknown\"",
@@ -2548,6 +2581,7 @@ var validated = json.WithUnmarshalers(json.JoinUnmarshalers(
 	zod.Unmarshaler[Cost](zodSchemas, "zCost"),
 	zod.Unmarshaler[CreateElicitationRequest](zodSchemas, "zCreateElicitationRequest"),
 	zod.Unmarshaler[CreateElicitationResponse](zodSchemas, "zCreateElicitationResponse"),
+	zod.Unmarshaler[CumulativeUsage](zodSchemas, "zCumulativeUsage"),
 	zod.Unmarshaler[CursorAnchor](zodSchemas, "zCursorAnchor"),
 	zod.Unmarshaler[CursorAnchorPosition](zodSchemas, "zCursorAnchorPosition"),
 	zod.Unmarshaler[CursorCapabilities](zodSchemas, "zCursorCapabilities"),
@@ -2618,6 +2652,7 @@ var validated = json.WithUnmarshalers(json.JoinUnmarshalers(
 	zod.Unmarshaler[MessageMCPNotification](zodSchemas, "zMessageMcpNotification"),
 	zod.Unmarshaler[MessageMCPRequest](zodSchemas, "zMessageMcpRequest"),
 	zod.Unmarshaler[MessageMCPResponse](zodSchemas, "zMessageMcpResponse"),
+	zod.Unmarshaler[ModelUsage](zodSchemas, "zModelUsage"),
 	zod.Unmarshaler[MultiSelectItems](zodSchemas, "zMultiSelectItems"),
 	zod.Unmarshaler[NewSessionRequest](zodSchemas, "zNewSessionRequest"),
 	zod.Unmarshaler[NewSessionResponse](zodSchemas, "zNewSessionResponse"),
@@ -2798,6 +2833,7 @@ var validated = json.WithUnmarshalers(json.JoinUnmarshalers(
 	zod.Unmarshaler[SessionUpdateTerminalUpdate](zodSchemas, "zTerminalUpdate&sessionUpdate=\"terminal_update\""),
 	zod.Unmarshaler[AvailableCommandInputText](zodSchemas, "zTextCommandInput&type=\"text\""),
 	zod.Unmarshaler[ContentBlockText](zodSchemas, "zTextContent&type=\"text\""),
+	zod.Unmarshaler[SessionUpdateTokenUsage](zodSchemas, "zTokenUsage&sessionUpdate=\"token_usage\""),
 	zod.Unmarshaler[SessionUpdateToolCallContentChunk](zodSchemas, "zToolCallContentChunk&sessionUpdate=\"tool_call_content_chunk\""),
 	zod.Unmarshaler[RequestPermissionSubjectToolCall](zodSchemas, "zToolCallPermissionSubject&type=\"tool_call\""),
 	zod.Unmarshaler[StateUpdateUnknown](zodSchemas, "zUnknownStateUpdate&state=\"unknown\""),

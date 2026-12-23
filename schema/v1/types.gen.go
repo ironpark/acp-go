@@ -498,13 +498,11 @@ type SessionCapabilities struct {
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Status *SessionStatusCapabilities `json:"status,omitzero"`
-	// Whether the agent supports `session/options`.
+	// Whether the Agent supports `session/options`.
 	//
-	// Optional. Omitted or `null` both mean the agent does not advertise support.
-	// Supplying `{}` means the agent supports `session/options` and accepts initial
+	// Optional. Omitted or `null` both mean the Agent does not advertise support.
+	// Supplying `{}` means the Agent supports `session/options` and accepts initial
 	// config option values on session setup requests.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
 	Options *SessionOptionsCapabilities `json:"options,omitzero"`
 	// Whether the Agent supports `session/set_title`.
 	//
@@ -615,10 +613,12 @@ type SessionStatusCapabilities struct {
 
 // Capabilities for the `session/options` method.
 //
-// Supplying `{}` means the agent supports `session/options` and accepts initial config
+// Supplying `{}` means the Agent supports `session/options` and accepts initial config
 // option values on session setup requests.
 //
-// Experimental: not part of the spec yet; it may change or be removed.
+// See protocol docs: [Checking support]
+//
+// [Checking support]: https://agentclientprotocol.com/protocol/v1/draft/session-config-options#checking-support
 type SessionOptionsCapabilities struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
@@ -1099,14 +1099,15 @@ type DeleteSessionResponse struct {
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-// ForkSessionResponse is a response from forking an existing session.
+// Result of `session/fork`. The new session is active on this connection.
 //
-// The new session is active once the Agent responds. The response carries none
-// of the copied history. A Client that shows it calls `session/load` for the new session.
+// The response does not include the copied history. If the Agent supports
+// `loadSession`, the Client can call `session/load` with the new session's ID
+// to replay that history.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type ForkSessionResponse struct {
-	// Unique identifier for the newly created forked session.
+	// The ID of the new session.
 	SessionID SessionID `json:"sessionId"`
 	// Initial mode state if supported by the Agent
 	//
@@ -1115,13 +1116,6 @@ type ForkSessionResponse struct {
 	// Initial session configuration options if supported by the Agent.
 	ConfigOptions []SessionConfigOption `json:"configOptions,omitzero"`
 	Meta          Meta                  `json:"_meta,omitzero"`
-}
-
-// RewindSessionResponse is a response from rewinding a session.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
-type RewindSessionResponse struct {
-	Meta Meta `json:"_meta,omitzero"`
 }
 
 // ArchiveSessionResponse is a response from archiving a session.
@@ -1154,20 +1148,22 @@ type SessionStatusResponse struct {
 
 // SessionOptionsResponse is a response from `session/options`.
 //
-// The result is a snapshot. The options a session actually starts with are the ones in
-// the session setup response.
+// The response is a snapshot. The options a session actually starts with are the ones
+// in the session setup response.
 //
 // Agents MUST NOT return `type: "boolean"` options unless the Client advertised
 // `clientCapabilities.session.configOptions.boolean`.
 //
-// Experimental: not part of the spec yet; it may change or be removed.
+// See protocol docs: [Querying options]
+//
+// [Querying options]: https://agentclientprotocol.com/protocol/v1/draft/session-config-options#querying-options
 type SessionOptionsResponse struct {
 	// The mode state the session would start with, if the Agent supports modes.
 	//
 	// See protocol docs: [Session Modes](https://agentclientprotocol.com/protocol/v1/draft/session-modes)
 	Modes *SessionModeState `json:"modes,omitzero"`
-	// The config options the session would start with, with the same rules as on
-	// `NewSessionResponse`.
+	// The config options the session would start with. They follow the same rules as
+	// `configOptions` in the `session/new` response.
 	//
 	// Optional. Omitted, `null`, or empty means no config options are advertised.
 	ConfigOptions []SessionConfigOption `json:"configOptions,omitzero"`
@@ -1224,30 +1220,7 @@ type SetSessionConfigOptionResponse struct {
 type PromptResponse struct {
 	// Indicates why the agent stopped processing the turn.
 	StopReason StopReason `json:"stopReason"`
-	// Token usage for this turn (optional).
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
-	Usage *Usage `json:"usage,omitzero"`
-	Meta  Meta   `json:"_meta,omitzero"`
-}
-
-// Token usage information for a prompt turn.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
-type Usage struct {
-	// Sum of all token types across session.
-	TotalTokens uint64 `json:"totalTokens"`
-	// Total input tokens across all turns.
-	InputTokens uint64 `json:"inputTokens"`
-	// Total output tokens across all turns.
-	OutputTokens uint64 `json:"outputTokens"`
-	// Total thought/reasoning tokens
-	ThoughtTokens *uint64 `json:"thoughtTokens,omitzero"`
-	// Total cache read tokens.
-	CachedReadTokens *uint64 `json:"cachedReadTokens,omitzero"`
-	// Total cache write tokens.
-	CachedWriteTokens *uint64 `json:"cachedWriteTokens,omitzero"`
-	Meta              Meta    `json:"_meta,omitzero"`
+	Meta       Meta       `json:"_meta,omitzero"`
 }
 
 // Allows for sending an arbitrary response to an extension request that is not part of the ACP spec.
@@ -1337,6 +1310,129 @@ type Cost struct {
 	Meta     Meta   `json:"_meta,omitzero"`
 }
 
+// CumulativeUsage is the running total of tokens for a session and its subagents.
+//
+// It has the same token count fields as `Usage`. The optional `models` list splits
+// the total by model.
+//
+// The total covers the model calls that the Agent knows of for the session and its
+// subagents, counted from a point the Agent chooses. Agents MUST NOT include sessions
+// other than this session and its subagents. A value lower than the previous one
+// means the Agent reset its total.
+//
+// Each value replaces the previous one as a whole. Clients MUST NOT add up successive
+// values, add `token_usage` values to them, or add a child session's value to an
+// ancestor's, which already includes it.
+//
+// See the [Token Usage RFD].
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+//
+// [Token Usage RFD]: https://agentclientprotocol.com/rfds/token-usage
+type CumulativeUsage struct {
+	// All tokens processed: input plus output.
+	//
+	// Required and non-null. An Agent that sends both `inputTokens` and `outputTokens`
+	// MUST send a `totalTokens` equal to their sum.
+	TotalTokens uint64 `json:"totalTokens"`
+	// All input tokens, including cached input. Part of `totalTokens`.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting this count.
+	// Agents SHOULD send it when they know it.
+	InputTokens *uint64 `json:"inputTokens,omitzero"`
+	// All generated tokens, including reasoning. Part of `totalTokens`.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting this count.
+	// Agents SHOULD send it when they know it.
+	OutputTokens *uint64 `json:"outputTokens,omitzero"`
+	// Output tokens spent on thoughts or reasoning. Part of `outputTokens`.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting this count.
+	ThoughtTokens *uint64 `json:"thoughtTokens,omitzero"`
+	// Input tokens read from the prompt cache. Part of `inputTokens`.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting this count.
+	CachedReadTokens *uint64 `json:"cachedReadTokens,omitzero"`
+	// Input tokens written to the prompt cache. Part of `inputTokens`.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting this count.
+	CachedWriteTokens *uint64 `json:"cachedWriteTokens,omitzero"`
+	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
+	Meta Meta `json:"_meta,omitzero"`
+	// The total, split by model.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting the
+	// split. Each model has one entry, and Agents MUST NOT count the same tokens in more
+	// than one entry. The entries add up to the total, or to less when the Agent does not
+	// know which model used some of the tokens.
+	Models []ModelUsage `json:"models,omitzero"`
+}
+
+// One model's part of the running total in `cumulativeUsage`.
+//
+// See the [Token Usage RFD].
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+//
+// [Token Usage RFD]: https://agentclientprotocol.com/rfds/token-usage
+type ModelUsage struct {
+	// The model that processed these tokens.
+	//
+	// Agents SHOULD send the identifier used for the calls, such as the provider's model
+	// ID. A display name or an alias is not that identifier.
+	Model string `json:"model"`
+	// This model's part of the total.
+	Usage Usage `json:"usage"`
+	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
+	Meta Meta `json:"_meta,omitzero"`
+}
+
+// Token counts.
+//
+// `totalTokens` is the only required count. Every other count is a part of a larger
+// one. `inputTokens` and `outputTokens` are parts of `totalTokens`, the two cache
+// counts are parts of `inputTokens`, and `thoughtTokens` is a part of `outputTokens`.
+// A count includes its parts whether or not the Agent sends them.
+//
+// Tokens of every kind count toward these fields, including image and audio tokens.
+//
+// See the [Token Usage RFD].
+//
+// Experimental: not part of the spec yet; it may change or be removed.
+//
+// [Token Usage RFD]: https://agentclientprotocol.com/rfds/token-usage
+type Usage struct {
+	// All tokens processed: input plus output.
+	//
+	// Required and non-null. An Agent that sends both `inputTokens` and `outputTokens`
+	// MUST send a `totalTokens` equal to their sum.
+	TotalTokens uint64 `json:"totalTokens"`
+	// All input tokens, including cached input. Part of `totalTokens`.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting this count.
+	// Agents SHOULD send it when they know it.
+	InputTokens *uint64 `json:"inputTokens,omitzero"`
+	// All generated tokens, including reasoning. Part of `totalTokens`.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting this count.
+	// Agents SHOULD send it when they know it.
+	OutputTokens *uint64 `json:"outputTokens,omitzero"`
+	// Output tokens spent on thoughts or reasoning. Part of `outputTokens`.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting this count.
+	ThoughtTokens *uint64 `json:"thoughtTokens,omitzero"`
+	// Input tokens read from the prompt cache. Part of `inputTokens`.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting this count.
+	CachedReadTokens *uint64 `json:"cachedReadTokens,omitzero"`
+	// Input tokens written to the prompt cache. Part of `inputTokens`.
+	//
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting this count.
+	CachedWriteTokens *uint64 `json:"cachedWriteTokens,omitzero"`
+	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
+	Meta Meta `json:"_meta,omitzero"`
+}
+
 // A prompt the Agent predicts the user will send next.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
@@ -1369,11 +1465,6 @@ type CursorCapabilities struct {
 	// Omitted and `null` are equivalent and mean unsupported. An object (including `{}`)
 	// means supported.
 	Fork *CursorForkCapabilities `json:"fork,omitzero"`
-	// Permits the Client to rewind the session to this cursor with `session/rewind`.
-	//
-	// Omitted and `null` are equivalent and mean unsupported. An object (including `{}`)
-	// means supported.
-	Rewind *CursorRewindCapabilities `json:"rewind,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
 }
@@ -1384,18 +1475,6 @@ type CursorCapabilities struct {
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type CursorForkCapabilities struct {
-	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
-	Meta Meta `json:"_meta,omitzero"`
-}
-
-// Capability to rewind the session to a cursor with `session/rewind`.
-//
-// Supplying `{}` advertises support. An omitted or `null` `rewind` does not.
-// Agents MUST only advertise it to a Client that advertised the
-// `session.rewind` Client capability.
-//
-// Experimental: not part of the spec yet; it may change or be removed.
-type CursorRewindCapabilities struct {
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
 }
@@ -1450,13 +1529,17 @@ type CompleteElicitationNotification struct {
 
 // Notification the Agent sends when its authentication status changes.
 //
-// Carries the same fields as the `auth/status` response. Each notification is a
-// complete snapshot that replaces the status the Client holds. It applies to the
-// whole connection, not to one session.
+// Each notification has the same fields as an `auth/status` result. It is a
+// complete snapshot that replaces the status the Client holds for the
+// whole connection.
 //
-// Agents that advertise the `auth.status` capability MAY send it at any time after
-// `initialize`, and SHOULD only send it when the reported status differs from the
-// last one sent on the connection.
+// Agents that advertise `auth.status` MAY send `auth/status_update` at any
+// time after `initialize`.
+//
+// After the first snapshot, the Agent SHOULD send an update only if the new
+// snapshot differs from the previous one. The previous snapshot is the
+// `auth/status` result or `auth/status_update` notification the Agent sent
+// most recently on the same connection.
 //
 // See protocol docs: [Status updates]
 //
@@ -1476,12 +1559,19 @@ type AuthStatusUpdateNotification struct {
 	Meta     Meta          `json:"_meta,omitzero"`
 }
 
-// QuotaStatusUpdateNotification is a notification sent by the Agent when the quota data it holds changes.
+// Notification the Agent sends when its quota data changes.
 //
-// Carries the same fields as the `quota/status` response. Each notification is a full
-// snapshot that replaces the one the Client holds. Agents that advertise the `quota`
-// capability MAY send it at any time after `initialize`, and SHOULD NOT send a snapshot
-// that is the same as the last one sent on the connection.
+// Each notification has the same fields as a `quota/status` result. It is a
+// complete snapshot that replaces the quota data the Client holds for the
+// whole connection.
+//
+// Agents that advertise `quota` MAY send `quota/status_update` at any time
+// after `initialize`.
+//
+// The Agent SHOULD NOT send `quota/status_update` if it would repeat the
+// previous quota snapshot. The previous snapshot is the `quota/status`
+// result or `quota/status_update` notification the Agent sent most recently
+// on the same connection.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 type QuotaStatusUpdateNotification struct {
@@ -1609,14 +1699,14 @@ type ClientSessionCapabilities struct {
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	Cursors *SessionCursorsCapabilities `json:"cursors,omitzero"`
-	// Support for `session_rewound` session updates.
+	// Support for `token_usage` session updates.
 	//
 	// Optional. Omitted and `null` are equivalent and mean the Client does not advertise support.
-	// Supplying `{}` means the Client handles `session_rewound`.
+	// Supplying `{}` means the Client handles `token_usage`.
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
-	Rewind *SessionRewindCapabilities `json:"rewind,omitzero"`
-	Meta   Meta                       `json:"_meta,omitzero"`
+	TokenUsage *TokenUsageCapabilities `json:"tokenUsage,omitzero"`
+	Meta       Meta                    `json:"_meta,omitzero"`
 }
 
 // Client support for ID-addressed context compaction updates.
@@ -1709,22 +1799,16 @@ type PromptSuggestionsEmbeddedContextCapabilities struct {
 // [Session Cursors RFD]: https://agentclientprotocol.com/rfds/session-cursors
 type SessionCursorsCapabilities = map[string]jsontext.Value
 
-// Client support for `session_rewound` session updates.
+// Client support for `token_usage` session updates.
 //
-// Supplying `{}` means the Client removes the rewound history when it receives
-// `session_rewound`. Agents MUST only send that update to a Client that
-// advertised this capability. They MUST also only advertise
-// `capabilities.rewind` on a cursor to such a Client. An Agent SHOULD NOT
-// rewind a session on its own when the Client did not advertise it.
+// Agents MUST only send `token_usage` to a Client that advertised this capability.
 //
-// A Client that advertises it also advertises `session.cursors`.
-//
-// See the [Session Rewind RFD].
+// See the [Token Usage RFD].
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 //
-// [Session Rewind RFD]: https://agentclientprotocol.com/rfds/session-rewind
-type SessionRewindCapabilities = map[string]jsontext.Value
+// [Token Usage RFD]: https://agentclientprotocol.com/rfds/token-usage
+type TokenUsageCapabilities = map[string]jsontext.Value
 
 // Capability marker for exposing reusable child sessions as restricted ACP sessions.
 //
@@ -1891,22 +1975,22 @@ type NewSessionRequest struct {
 	SystemPrompt *SystemPrompt `json:"systemPrompt,omitzero"`
 	// Initial values for the new session's configuration options.
 	//
-	// Clients MUST send `configOptions` only when the Agent advertises
+	// Clients MUST NOT send `configOptions` unless the Agent advertises
 	// `sessionCapabilities.options`. When they include the field, they MUST send an
 	// array. Omit it or send `[]` to use the Agent's defaults for the new session.
 	//
 	// The Agent applies the entries in order, as if the Client had called
 	// `session/set_config_option` once per entry after setup.
 	//
-	// The Agent returns `-32602` (Invalid params) for a malformed entry or a duplicate
-	// `configId`. It MUST ignore an entry if the `configId` is unknown, the `type` does
-	// not match the option, or the option does not accept the value at that point.
+	// The Agent MUST reject the request with `-32602` (Invalid params) if an entry does not
+	// match the schema or two entries have the same `configId`. It MUST ignore an entry if
+	// the `configId` is unknown, the `type` does not match the option, or the option does
+	// not accept the value at that point.
 	//
-	// The response reports the resulting values in `configOptions`. The Agent SHOULD NOT
-	// send `config_option_update` notifications for these entries. It SHOULD NOT send
-	// other `session/update` notifications caused by these entries before it responds.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
+	// The Agent MUST return the values the session actually has in `configOptions` in the
+	// response. It SHOULD NOT send `config_option_update` notifications for these entries.
+	// It SHOULD NOT send other `session/update` notifications caused by these entries
+	// before it responds.
 	ConfigOptions []InitialSessionConfigOption `json:"configOptions,omitzero"`
 	Meta          Meta                         `json:"_meta,omitzero"`
 }
@@ -1989,21 +2073,20 @@ type LoadSessionRequest struct {
 	SystemPrompt *SystemPrompt `json:"systemPrompt,omitzero"`
 	// Initial values for the loaded session's configuration options.
 	//
-	// Clients MUST send `configOptions` only when the Agent advertises
+	// Clients MUST NOT send `configOptions` unless the Agent advertises
 	// `sessionCapabilities.options`. When they include the field, they MUST send an
 	// array. Omit it or send `[]` to use the session's restored values.
 	//
 	// The Agent applies the entries in order, as if the Client had called
 	// `session/set_config_option` once per entry after setup.
 	//
-	// The Agent returns `-32602` (Invalid params) for a malformed entry or a duplicate
-	// `configId`. It MUST ignore an entry if the `configId` is unknown, the `type` does
-	// not match the option, or the option does not accept the value at that point.
+	// The Agent MUST reject the request with `-32602` (Invalid params) if an entry does not
+	// match the schema or two entries have the same `configId`. It MUST ignore an entry if
+	// the `configId` is unknown, the `type` does not match the option, or the option does
+	// not accept the value at that point.
 	//
-	// The response reports the resulting values in `configOptions`. The Agent SHOULD NOT
-	// send `config_option_update` notifications for these entries.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
+	// The Agent MUST return the values the session actually has in `configOptions` in the
+	// response. It SHOULD NOT send `config_option_update` notifications for these entries.
 	ConfigOptions []InitialSessionConfigOption `json:"configOptions,omitzero"`
 	Meta          Meta                         `json:"_meta,omitzero"`
 }
@@ -2036,29 +2119,37 @@ type DeleteSessionRequest struct {
 	Meta      Meta      `json:"_meta,omitzero"`
 }
 
-// Request parameters for forking an existing session.
+// Parameters for [forking a session]
+// with an Agent that advertises `sessionCapabilities.fork`.
 //
-// Creates a new session from the history of an existing one. The source session
-// does not change.
+// The new session starts with all of the source session's history before the
+// fork point and nothing after it.
 //
-// Only available if the Agent supports the `sessionCapabilities.fork` capability.
+// Forking leaves the source session and its cursors unchanged. The new
+// session does not inherit those cursors. If the same `cursorId` appears
+// in both sessions, it identifies a separate cursor in each.
 //
 // Experimental: not part of the spec yet; it may change or be removed.
+//
+// [forking a session]: https://agentclientprotocol.com/protocol/v1/draft/session-fork
 type ForkSessionRequest struct {
-	// The ID of the session to fork.
+	// The ID of the source session.
 	SessionID SessionID `json:"sessionId"`
-	// The session cursor to fork at. The new session's history is the source
-	// session's history before the cursor.
+	// The ID of the cursor that marks the fork point. The fork point stays
+	// fixed as the source session continues.
 	//
-	// Optional. Omitted and `null` are equivalent. Without it, the Agent chooses
-	// the position to fork at. The Agent MUST NOT reject the request only
-	// because it has no `cursorId`, and SHOULD fork at the latest position it
-	// can. Clients SHOULD send it when they hold a cursor that advertises
+	// Optional. Omitted and `null` are equivalent. The Agent MUST NOT reject
+	// a request solely because it has no `cursorId`.
+	//
+	// Without a `cursorId`, the Agent chooses the fork point and SHOULD use
+	// the latest available position. When no work is running, this is the
+	// end of the history the Agent holds for the source session.
+	//
+	// Clients SHOULD send a `cursorId` when they have a cursor that advertises
 	// `capabilities.fork` for the position they want.
-	//
 	// Clients MUST only send the ID of a cursor that the Agent announced on the
 	// source session and that currently advertises `capabilities.fork`. The Agent
-	// rejects any other ID with `-32602`.
+	// rejects any other ID with `-32602` (Invalid params).
 	//
 	// Experimental: not part of the spec yet; it may change or be removed.
 	CursorID *CursorID `json:"cursorId,omitzero"`
@@ -2082,7 +2173,7 @@ type ForkSessionRequest struct {
 	SystemPrompt *SystemPrompt `json:"systemPrompt,omitzero"`
 	// Initial values for the forked session's configuration options.
 	//
-	// Clients MUST send `configOptions` only when the Agent advertises
+	// Clients MUST NOT send `configOptions` unless the Agent advertises
 	// `sessionCapabilities.options`. When they include the field, they MUST send an
 	// array. Omit it or send `[]` to use the configuration the fork would otherwise start
 	// with.
@@ -2090,49 +2181,17 @@ type ForkSessionRequest struct {
 	// The Agent applies the entries in order to the fork's starting configuration, as if
 	// the Client had called `session/set_config_option` once per entry after setup.
 	//
-	// The Agent returns `-32602` (Invalid params) for a malformed entry or a duplicate
-	// `configId`. It MUST ignore an entry if the `configId` is unknown, the `type` does
-	// not match the option, or the option does not accept the value at that point.
+	// The Agent MUST reject the request with `-32602` (Invalid params) if an entry does not
+	// match the schema or two entries have the same `configId`. It MUST ignore an entry if
+	// the `configId` is unknown, the `type` does not match the option, or the option does
+	// not accept the value at that point.
 	//
-	// The response reports the resulting values in `configOptions`. The Agent SHOULD NOT
-	// send `config_option_update` notifications for these entries. It SHOULD NOT send
-	// other `session/update` notifications caused by these entries before it responds.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
+	// The Agent MUST return the values the session actually has in `configOptions` in the
+	// response. It SHOULD NOT send `config_option_update` notifications for these entries.
+	// It SHOULD NOT send other `session/update` notifications caused by these entries
+	// before it responds.
 	ConfigOptions []InitialSessionConfigOption `json:"configOptions,omitzero"`
 	Meta          Meta                         `json:"_meta,omitzero"`
-}
-
-// Request parameters for rewinding a session to a session cursor.
-//
-// The Agent removes the session's history after the cursor's position. The
-// session keeps its ID and the history before that position. A rewind starts
-// no work and does not restore files.
-//
-// If a `session/prompt` request is pending on the session, the Agent MUST cancel
-// that prompt turn as if `session/cancel` had been called, and then rewind. The
-// Agent MUST stop background work that the removed history started.
-//
-// The Agent MUST send a `session_rewound` update before it responds.
-//
-// This method has no Agent capability. An Agent that supports it advertises
-// `capabilities.rewind` on its cursors.
-//
-// See the [Session Rewind RFD].
-//
-// Experimental: not part of the spec yet; it may change or be removed.
-//
-// [Session Rewind RFD]: https://agentclientprotocol.com/rfds/session-rewind
-type RewindSessionRequest struct {
-	// The ID of the session to rewind.
-	SessionID SessionID `json:"sessionId"`
-	// The session cursor to rewind to.
-	//
-	// Clients MUST only send the ID of a cursor that the Agent announced on this
-	// session and that currently advertises `capabilities.rewind`. The Agent
-	// rejects any other ID with `-32602`.
-	CursorID CursorID `json:"cursorId"`
-	Meta     Meta     `json:"_meta,omitzero"`
 }
 
 // Request parameters for archiving a session.
@@ -2184,33 +2243,43 @@ type SessionStatusRequest struct {
 }
 
 // Request parameters for `session/options`, which returns the config options a session
-// would start with, without creating or resuming a session.
+// would start with, without creating or resuming it.
 //
 // Only available if the Agent supports the `sessionCapabilities.options` capability.
 //
-// `session/options` MUST NOT create or resume a session, send `session/update`
-// notifications, add an entry to `session/list`, or change an existing session. Agents
-// SHOULD NOT connect to MCP servers to answer it. Agents MAY start their runtime to resolve
-// the options. The rules above still hold for it.
+// When it answers `session/options`, the Agent MUST NOT create or resume a session, send
+// `session/update` notifications, add an entry to `session/list`, or change an existing
+// session. It SHOULD NOT connect to MCP servers. It MAY start a process to learn its
+// options, and the same rules apply to that process.
 //
-// Experimental: not part of the spec yet; it may change or be removed.
+// See protocol docs: [Querying options]
+//
+// [Querying options]: https://agentclientprotocol.com/protocol/v1/draft/session-config-options#querying-options
 type SessionOptionsRequest struct {
-	// The working directory to resolve options for. Must be an absolute path.
+	// The working directory the session would use. Must be an absolute path.
 	Cwd string `json:"cwd"`
-	// Workspace roots the Agent uses alongside `cwd` to determine session options.
+	// Additional workspace roots the session would use alongside `cwd`.
 	//
 	// If a Client includes `additionalDirectories`, it MUST send an array of absolute
 	// paths. Omit the field or send `[]` to use `cwd` as the only workspace root.
 	AdditionalDirectories []string `json:"additionalDirectories,omitzero"`
-	// The session to resolve options for.
+	// The ID of an existing session.
 	//
-	// Optional. Omitted and `null` are equivalent and mean a new session. When present,
-	// the Agent returns what `session/load` or `session/resume` with the same `cwd` and
-	// `additionalDirectories` would return, with the same `cwd` rules. A session the
-	// Agent does not know gets `-32002`.
-	// Clients MUST only send this when the Agent supports `session/load` (`loadSession`),
-	// `session/resume` (`sessionCapabilities.resume`), or `session/fork`
-	// (`sessionCapabilities.fork`).
+	// Optional. Omitted and `null` are equivalent and mean a new session.
+	// Clients MUST NOT send `sessionId` unless the Agent supports at least one
+	// of these methods.
+	//
+	//   - `session/load` (`loadSession`)
+	//   - `session/resume` (`sessionCapabilities.resume`)
+	//   - `session/fork` (`sessionCapabilities.fork`)
+	//
+	// For an existing session, the Agent returns the options that `session/load`
+	// or `session/resume` would return for the same `cwd` and `additionalDirectories`.
+	// The same `cwd` rules apply.
+	//
+	// The Agent doesn't require the session to be active on this connection.
+	// If the session does not exist, the Agent MUST respond with `-32002`
+	// (Resource not found).
 	SessionID *SessionID `json:"sessionId,omitzero"`
 	Meta      Meta       `json:"_meta,omitzero"`
 }
@@ -2219,14 +2288,17 @@ type SessionOptionsRequest struct {
 //
 // Only available if the Agent supports the `sessionCapabilities.title` capability.
 //
-// The session does not need to be active on the connection, so Clients can rename sessions
-// they found through `session/list`. A session that does not exist gets `-32002`.
+// The Agent doesn't require the session to be active on this connection.
+// If the session does not exist, the
+// [recommended response]
+// is `-32002` (Resource not found) with `data.sessionId` set to `params.sessionId`.
 //
-// The Agent responds once it has stored the title. After that, the Agent SHOULD NOT
-// replace the title with one it generates.
+// The Agent returns success only after storing the title. It SHOULD NOT
+// replace the stored title with one it generates.
 //
 // See protocol docs: [Setting a title]
 //
+// [recommended response]: https://agentclientprotocol.com/protocol/v1/draft/error#unknown-sessions
 // [Setting a title]: https://agentclientprotocol.com/protocol/v1/draft/session-titles#setting-a-title
 type SetSessionTitleRequest struct {
 	// The ID of the session to rename.
@@ -2270,21 +2342,20 @@ type ResumeSessionRequest struct {
 	SystemPrompt *SystemPrompt `json:"systemPrompt,omitzero"`
 	// Initial values for the resumed session's configuration options.
 	//
-	// Clients MUST send `configOptions` only when the Agent advertises
+	// Clients MUST NOT send `configOptions` unless the Agent advertises
 	// `sessionCapabilities.options`. When they include the field, they MUST send an
 	// array. Omit it or send `[]` to use the session's restored values.
 	//
 	// The Agent applies the entries in order, as if the Client had called
 	// `session/set_config_option` once per entry after setup.
 	//
-	// The Agent returns `-32602` (Invalid params) for a malformed entry or a duplicate
-	// `configId`. It MUST ignore an entry if the `configId` is unknown, the `type` does
-	// not match the option, or the option does not accept the value at that point.
+	// The Agent MUST reject the request with `-32602` (Invalid params) if an entry does not
+	// match the schema or two entries have the same `configId`. It MUST ignore an entry if
+	// the `configId` is unknown, the `type` does not match the option, or the option does
+	// not accept the value at that point.
 	//
-	// The response reports the resulting values in `configOptions`. The Agent SHOULD NOT
-	// send `config_option_update` notifications for these entries.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
+	// The Agent MUST return the values the session actually has in `configOptions` in the
+	// response. It SHOULD NOT send `config_option_update` notifications for these entries.
 	ConfigOptions []InitialSessionConfigOption `json:"configOptions,omitzero"`
 	Meta          Meta                         `json:"_meta,omitzero"`
 }

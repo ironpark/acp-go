@@ -370,7 +370,7 @@ type ClientRequestParams struct{ raw jsontext.Value }
 
 // ClientRequestParamsAlternative is the set of Go types ClientRequestParams can hold.
 type ClientRequestParamsAlternative interface {
-	InitializeRequest | AuthenticateRequest | ListProvidersRequest | SetProviderRequest | DisableProviderRequest | LogoutRequest | AuthStatusRequest | QuotaStatusRequest | NewSessionRequest | LoadSessionRequest | ListSessionsRequest | DeleteSessionRequest | ForkSessionRequest | RewindSessionRequest | ArchiveSessionRequest | UnarchiveSessionRequest | SessionStatusRequest | SessionOptionsRequest | SetSessionTitleRequest | ResumeSessionRequest | CloseSessionRequest | SetSessionModeRequest | SetSessionConfigOptionRequest | PromptRequest | jsontext.Value
+	InitializeRequest | AuthenticateRequest | ListProvidersRequest | SetProviderRequest | DisableProviderRequest | LogoutRequest | AuthStatusRequest | QuotaStatusRequest | NewSessionRequest | LoadSessionRequest | ListSessionsRequest | DeleteSessionRequest | ForkSessionRequest | ArchiveSessionRequest | UnarchiveSessionRequest | SessionStatusRequest | SessionOptionsRequest | SetSessionTitleRequest | ResumeSessionRequest | CloseSessionRequest | SetSessionModeRequest | SetSessionConfigOptionRequest | PromptRequest | jsontext.Value
 }
 
 var clientRequestParamsAlternatives = union.Table(
@@ -387,7 +387,6 @@ var clientRequestParamsAlternatives = union.Table(
 	union.Alt[ListSessionsRequest](union.Rule{NonNull: true}),
 	union.Alt[DeleteSessionRequest](union.Rule{NonNull: true, Required: []string{"sessionId"}, NotNull: []string{"sessionId"}}),
 	union.Alt[ForkSessionRequest](union.Rule{NonNull: true, Required: []string{"sessionId", "cwd"}, NotNull: []string{"sessionId", "cwd", "additionalDirectories", "mcpServers", "configOptions"}}),
-	union.Alt[RewindSessionRequest](union.Rule{NonNull: true, Required: []string{"sessionId", "cursorId"}, NotNull: []string{"sessionId", "cursorId"}}),
 	union.Alt[ArchiveSessionRequest](union.Rule{NonNull: true, Required: []string{"sessionId"}, NotNull: []string{"sessionId"}}),
 	union.Alt[UnarchiveSessionRequest](union.Rule{NonNull: true, Required: []string{"sessionId"}, NotNull: []string{"sessionId"}}),
 	union.Alt[SessionStatusRequest](union.Rule{NonNull: true, Required: []string{"sessionId"}, NotNull: []string{"sessionId"}}),
@@ -510,7 +509,7 @@ type AgentResponseResultResult struct{ raw jsontext.Value }
 
 // AgentResponseResultResultAlternative is the set of Go types AgentResponseResultResult can hold.
 type AgentResponseResultResultAlternative interface {
-	InitializeResponse | AuthenticateResponse | ListProvidersResponse | SetProviderResponse | DisableProviderResponse | LogoutResponse | AuthStatusResponse | QuotaStatusResponse | NewSessionResponse | LoadSessionResponse | ListSessionsResponse | DeleteSessionResponse | ForkSessionResponse | RewindSessionResponse | ArchiveSessionResponse | UnarchiveSessionResponse | SessionStatusResponse | SessionOptionsResponse | SetSessionTitleResponse | ResumeSessionResponse | CloseSessionResponse | SetSessionModeResponse | SetSessionConfigOptionResponse | PromptResponse | jsontext.Value
+	InitializeResponse | AuthenticateResponse | ListProvidersResponse | SetProviderResponse | DisableProviderResponse | LogoutResponse | AuthStatusResponse | QuotaStatusResponse | NewSessionResponse | LoadSessionResponse | ListSessionsResponse | DeleteSessionResponse | ForkSessionResponse | ArchiveSessionResponse | UnarchiveSessionResponse | SessionStatusResponse | SessionOptionsResponse | SetSessionTitleResponse | ResumeSessionResponse | CloseSessionResponse | SetSessionModeResponse | SetSessionConfigOptionResponse | PromptResponse | jsontext.Value
 }
 
 var agentResponseResultResultAlternatives = union.Table(
@@ -527,7 +526,6 @@ var agentResponseResultResultAlternatives = union.Table(
 	union.Alt[ListSessionsResponse](union.Rule{NonNull: true, Required: []string{"sessions"}, NotNull: []string{"sessions"}}),
 	union.Alt[DeleteSessionResponse](union.Rule{NonNull: true}),
 	union.Alt[ForkSessionResponse](union.Rule{NonNull: true, Required: []string{"sessionId"}, NotNull: []string{"sessionId"}}),
-	union.Alt[RewindSessionResponse](union.Rule{NonNull: true}),
 	union.Alt[ArchiveSessionResponse](union.Rule{NonNull: true}),
 	union.Alt[UnarchiveSessionResponse](union.Rule{NonNull: true}),
 	union.Alt[SessionStatusResponse](union.Rule{NonNull: true, Required: []string{"status"}, NotNull: []string{"status"}}),

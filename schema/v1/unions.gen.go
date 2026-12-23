@@ -242,15 +242,24 @@ func (v *ToolCallContentTerminal) UnmarshalJSONFrom(dec *jsontext.Decoder) error
 	return unmarshalTypeTagged(dec, "ToolCallContentTerminal", "terminal", (*toolCallContentTerminalFields)(v))
 }
 
+// ToolCallContentSession is a display-only reference to a session the tool call operates on.
+//
+// For example, a tool call that waits for several subagents can include
+// one reference for each child.
+//
+// The Client already knows the session ID from session setup or a
+// `subagent_update` announcement, with one exception. A replayed tool call
+// can keep the recorded ID of an unavailable session.
+//
+// A reference does not announce a session, establish ownership, or give
+// the Client control over it. It does not show whether the session received
+// or finished any work.
+//
+// See protocol docs: [Sessions]
+//
 // ToolCallContentSession is the ToolCallContent variant with type "session".
 //
-// A display-only reference to another session that this tool call operates on,
-// such as a subagent it created, delegated to, or is waiting on.
-//
-// The referenced session must already be known to the Client through ordinary
-// session setup or a `subagent_update` announcement. The reference does not
-// establish ownership, grant any Client-initiated controls, or report that the
-// referenced session received or finished any work.
+// [Sessions]: https://agentclientprotocol.com/protocol/v1/draft/tool-calls#sessions
 type ToolCallContentSession struct {
 	// The referenced session.
 	SessionID SessionID `json:"sessionId"`
@@ -1731,7 +1740,7 @@ func (v *SessionConfigSelectOptions) UnmarshalJSONFrom(dec *jsontext.Decoder) er
 // [Agent Reports Output]: https://agentclientprotocol.com/protocol/v1/draft/prompt-turn#3-agent-reports-output
 type SessionUpdate struct{ value SessionUpdateVariant }
 
-// SessionUpdateVariant is implemented by [SessionUpdateUserMessageChunk], [SessionUpdateAgentMessageChunk], [SessionUpdateAgentThoughtChunk], [SessionUpdateToolCall], [SessionUpdateToolCallUpdate], [SessionUpdatePlan], [SessionUpdatePlanUpdate], [SessionUpdatePlanRemoved], [SessionUpdateAvailableCommandsUpdate], [SessionUpdateCurrentModeUpdate], [SessionUpdateConfigOptionUpdate], [SessionUpdateSessionInfoUpdate], [SessionUpdateUsageUpdate], [SessionUpdateNotice], [SessionUpdateCompactionUpdate], [SessionUpdateCompactionSummaryChunk], [SessionUpdatePromptSuggestionsUpdate], [SessionUpdateCursorUpdate], [SessionUpdateSessionRewound], [SessionUpdateSubagentUpdate], [SessionUpdateSessionMessage], [SessionUpdateSessionMessageChunk], [SessionUpdateUnknown].
+// SessionUpdateVariant is implemented by [SessionUpdateUserMessageChunk], [SessionUpdateAgentMessageChunk], [SessionUpdateAgentThoughtChunk], [SessionUpdateToolCall], [SessionUpdateToolCallUpdate], [SessionUpdatePlan], [SessionUpdatePlanUpdate], [SessionUpdatePlanRemoved], [SessionUpdateAvailableCommandsUpdate], [SessionUpdateCurrentModeUpdate], [SessionUpdateConfigOptionUpdate], [SessionUpdateSessionInfoUpdate], [SessionUpdateUsageUpdate], [SessionUpdateNotice], [SessionUpdateCompactionUpdate], [SessionUpdateCompactionSummaryChunk], [SessionUpdatePromptSuggestionsUpdate], [SessionUpdateCursorUpdate], [SessionUpdateTokenUsage], [SessionUpdateSubagentUpdate], [SessionUpdateSessionMessage], [SessionUpdateSessionMessageChunk], [SessionUpdateUnknown].
 type SessionUpdateVariant interface {
 	sessionUpdateVariant()
 	Tag() string
@@ -1759,7 +1768,7 @@ type SessionUpdateVariants interface {
 		SessionUpdateCompactionSummaryChunk |
 		SessionUpdatePromptSuggestionsUpdate |
 		SessionUpdateCursorUpdate |
-		SessionUpdateSessionRewound |
+		SessionUpdateTokenUsage |
 		SessionUpdateSubagentUpdate |
 		SessionUpdateSessionMessage |
 		SessionUpdateSessionMessageChunk |
@@ -1930,8 +1939,8 @@ func unmarshalSessionUpdateVariant(dec *jsontext.Decoder, out *SessionUpdateVari
 			return err
 		}
 		*out = v
-	case "session_rewound":
-		var v SessionUpdateSessionRewound
+	case "token_usage":
+		var v SessionUpdateTokenUsage
 		if err := json.Unmarshal(raw, &v, dec.Options()); err != nil {
 			return err
 		}
@@ -2369,7 +2378,14 @@ type SessionUpdateUsageUpdate struct {
 	Size uint64 `json:"size"`
 	// Cumulative session cost (optional).
 	Cost *Cost `json:"cost,omitzero"`
-	Meta Meta  `json:"_meta,omitzero"`
+	// Running total of tokens for the session and its subagents.
+	//
+	// Omitted leaves the last reported total unchanged. `null` clears it. A value replaces it
+	// as a whole.
+	//
+	// Experimental: not part of the spec yet; it may change or be removed.
+	CumulativeUsage optional.Value[CumulativeUsage] `json:"cumulativeUsage,omitzero"`
+	Meta            Meta                            `json:"_meta,omitzero"`
 }
 
 func (SessionUpdateUsageUpdate) sessionUpdateVariant() {}
@@ -2601,55 +2617,61 @@ func (v *SessionUpdateCursorUpdate) UnmarshalJSONFrom(dec *jsontext.Decoder) err
 	return unmarshalSessionUpdateTagged(dec, "SessionUpdateCursorUpdate", "cursor_update", (*sessionUpdateCursorUpdateFields)(v))
 }
 
-// SessionUpdateSessionRewound is the SessionUpdate variant with sessionUpdate "session_rewound".
+// SessionUpdateTokenUsage is the SessionUpdate variant with sessionUpdate "token_usage".
 //
-// Reports that the Agent rewound the session to a session cursor.
+// Reports the tokens that a completed model call used.
 //
-// The Agent MUST send this update for every rewind, on each connection where
-// the session is active and the Client advertised the `session.rewind` Client
-// capability. That covers a rewind the Client requested with `session/rewind`
-// and one the Agent started on its own. For a `session/rewind` request, the
-// Agent MUST send it before the response.
+// Each update reports new usage. Agents MUST NOT report the same tokens in more than
+// one update, and MUST NOT include estimates. Agents SHOULD send one update for each
+// model call. An Agent that only knows the combined usage of several calls MAY report
+// them in one update.
 //
-// A Client that receives it removes every entity after the cursor's position
-// from its copy of the session.
-// The Client also removes its own copy of every prompt after that position
-// that the Agent did not report.
-// The rewind invalidates the cursor that the update names and every cursor
-// anchored to a removed entity. The Agent sends no `cursor_update` for them.
-// After this update, the Agent MUST NOT send an update for a removed entity.
+// An Agent reports a model call on the session that made it. A child session's calls
+// are sent with the child's `sessionId` and are not repeated on its parent.
 //
-// See the [Session Rewind RFD].
+// This update is not part of the conversation history. Agents SHOULD NOT send it
+// again when `session/load` replays the conversation.
+//
+// Agents MUST only send this update when the Client advertised
+// the `session.tokenUsage` Client capability.
+//
+// See the [Token Usage RFD].
 //
 // Experimental: not part of the spec yet; it may change or be removed.
 //
-// [Session Rewind RFD]: https://agentclientprotocol.com/rfds/session-rewind
-type SessionUpdateSessionRewound struct {
-	// The cursor that names the rewind point. The Agent removed the session's
-	// history after this cursor's position.
+// [Token Usage RFD]: https://agentclientprotocol.com/rfds/token-usage
+type SessionUpdateTokenUsage struct {
+	// The token counts that this update reports.
+	Usage Usage `json:"usage"`
+	// The model that processed these tokens. An update that has a `model` covers calls
+	// to that model only.
 	//
-	// The cursor does not need to advertise `capabilities.rewind` when the Agent
-	// started the rewind on its own.
-	CursorID CursorID `json:"cursorId"`
+	// Optional. Omitted and `null` are equivalent and mean the Agent is not reporting the
+	// model. Agents SHOULD send it when they know which model processed the tokens.
+	//
+	// Agents SHOULD send the identifier used for the call, such as the provider's model
+	// ID. A display name or an alias is not that identifier. Clients use `model` as a
+	// label and do not parse it.
+	Model *string `json:"model,omitzero"`
 	// Omitted and `null` are equivalent and mean no metadata. Implementations MUST NOT assign meaning to keys they do not recognize.
 	Meta Meta `json:"_meta,omitzero"`
 }
 
-func (SessionUpdateSessionRewound) sessionUpdateVariant() {}
+func (SessionUpdateTokenUsage) sessionUpdateVariant() {}
 
-// Tag returns "session_rewound".
-func (SessionUpdateSessionRewound) Tag() string { return "session_rewound" }
+// Tag returns "token_usage".
+func (SessionUpdateTokenUsage) Tag() string { return "token_usage" }
 
-type sessionUpdateSessionRewoundFields SessionUpdateSessionRewound
+type sessionUpdateTokenUsageFields SessionUpdateTokenUsage
 
 // MarshalJSONTo implements [json.MarshalerTo].
-func (v SessionUpdateSessionRewound) MarshalJSONTo(enc *jsontext.Encoder) error {
-	return json.MarshalEncode(enc, sessionUpdateTagged[sessionUpdateSessionRewoundFields]{"session_rewound", sessionUpdateSessionRewoundFields(v)})
+func (v SessionUpdateTokenUsage) MarshalJSONTo(enc *jsontext.Encoder) error {
+	return json.MarshalEncode(enc, sessionUpdateTagged[sessionUpdateTokenUsageFields]{"token_usage", sessionUpdateTokenUsageFields(v)})
 }
 
 // UnmarshalJSONFrom implements [json.UnmarshalerFrom].
-func (v *SessionUpdateSessionRewound) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
-	return unmarshalSessionUpdateTagged(dec, "SessionUpdateSessionRewound", "session_rewound", (*sessionUpdateSessionRewoundFields)(v))
+func (v *SessionUpdateTokenUsage) UnmarshalJSONFrom(dec *jsontext.Decoder) error {
+	return unmarshalSessionUpdateTagged(dec, "SessionUpdateTokenUsage", "token_usage", (*sessionUpdateTokenUsageFields)(v))
 }
 
 // SessionUpdateSubagentUpdate is a notification that the enclosing parent session created and owns a child session.
@@ -3702,12 +3724,6 @@ func unmarshalIdleStateUpdateVariant(dec *jsontext.Decoder, out *IdleStateUpdate
 
 // IdleStateUpdateEndTurn is the IdleStateUpdate variant with stopReason "end_turn".
 type IdleStateUpdateEndTurn struct {
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional. Omitted or `null` means not reported.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
-	Usage *Usage `json:"usage,omitzero"`
 	// Optional. Omitted and `null` mean no metadata for this state snapshot.
 	Meta Meta `json:"_meta,omitzero"`
 }
@@ -3731,12 +3747,6 @@ func (v *IdleStateUpdateEndTurn) UnmarshalJSONFrom(dec *jsontext.Decoder) error 
 
 // IdleStateUpdateMaxTokens is the IdleStateUpdate variant with stopReason "max_tokens".
 type IdleStateUpdateMaxTokens struct {
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional. Omitted or `null` means not reported.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
-	Usage *Usage `json:"usage,omitzero"`
 	// Optional. Omitted and `null` mean no metadata for this state snapshot.
 	Meta Meta `json:"_meta,omitzero"`
 }
@@ -3760,12 +3770,6 @@ func (v *IdleStateUpdateMaxTokens) UnmarshalJSONFrom(dec *jsontext.Decoder) erro
 
 // IdleStateUpdateMaxTurnRequests is the IdleStateUpdate variant with stopReason "max_turn_requests".
 type IdleStateUpdateMaxTurnRequests struct {
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional. Omitted or `null` means not reported.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
-	Usage *Usage `json:"usage,omitzero"`
 	// Optional. Omitted and `null` mean no metadata for this state snapshot.
 	Meta Meta `json:"_meta,omitzero"`
 }
@@ -3789,12 +3793,6 @@ func (v *IdleStateUpdateMaxTurnRequests) UnmarshalJSONFrom(dec *jsontext.Decoder
 
 // IdleStateUpdateRefusal is the IdleStateUpdate variant with stopReason "refusal".
 type IdleStateUpdateRefusal struct {
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional. Omitted or `null` means not reported.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
-	Usage *Usage `json:"usage,omitzero"`
 	// Optional. Omitted and `null` mean no metadata for this state snapshot.
 	Meta Meta `json:"_meta,omitzero"`
 }
@@ -3818,12 +3816,6 @@ func (v *IdleStateUpdateRefusal) UnmarshalJSONFrom(dec *jsontext.Decoder) error 
 
 // IdleStateUpdateCancelled is the IdleStateUpdate variant with stopReason "cancelled".
 type IdleStateUpdateCancelled struct {
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional. Omitted or `null` means not reported.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
-	Usage *Usage `json:"usage,omitzero"`
 	// Optional. Omitted and `null` mean no metadata for this state snapshot.
 	Meta Meta `json:"_meta,omitzero"`
 }
@@ -3852,12 +3844,6 @@ type IdleStateUpdateError struct {
 	// Optional. Omitted or `null` both mean the agent is not reporting failure details.
 	// Agents SHOULD include it.
 	Error *Error `json:"error,omitzero"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional. Omitted or `null` means not reported.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
-	Usage *Usage `json:"usage,omitzero"`
 	// Optional. Omitted and `null` mean no metadata for this state snapshot.
 	Meta Meta `json:"_meta,omitzero"`
 }
@@ -3887,12 +3873,6 @@ type IdleStateUpdateCustom struct {
 	//
 	// See protocol docs: [Work state](https://agentclientprotocol.com/protocol/v1/draft/subagents#work-state)
 	StopReason string `json:"stopReason"`
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional. Omitted or `null` means not reported.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
-	Usage *Usage `json:"usage,omitzero"`
 	// Optional. Omitted and `null` mean no metadata for this state snapshot.
 	Meta                 Meta                      `json:"_meta,omitzero"`
 	AdditionalProperties map[string]jsontext.Value `json:",embed"`
@@ -3905,12 +3885,6 @@ func (v IdleStateUpdateCustom) Tag() string { return v.StopReason }
 
 // IdleStateUpdateUntagged is the IdleStateUpdate variant without a "stopReason" member.
 type IdleStateUpdateUntagged struct {
-	// **UNSTABLE** Token usage for completed foreground work.
-	//
-	// Optional. Omitted or `null` means not reported.
-	//
-	// Experimental: not part of the spec yet; it may change or be removed.
-	Usage *Usage `json:"usage,omitzero"`
 	// Optional. Omitted and `null` mean no metadata for this state snapshot.
 	Meta Meta `json:"_meta,omitzero"`
 }
@@ -4140,20 +4114,23 @@ func (MCPServerStdio) mcpServerVariant() {}
 // Tag returns "": MCPServerStdio is the MCPServer variant without a "type" member.
 func (MCPServerStdio) Tag() string { return "" }
 
-// InitialSessionConfigOption is an initial value for a config option, sent on session setup requests.
+// InitialSessionConfigOption is an initial value for a config option, sent in `configOptions` on a session setup request.
 //
-// Same shape as `session/set_config_option` without `sessionId`. Unlike
-// `session/set_config_option`, an unknown `configId`, a `type` that does not match the
-// option, or a value that is not allowed is ignored instead of rejected.
+// An entry has the parameters of `session/set_config_option` without `sessionId`. The Agent
+// MUST ignore an entry with an unknown `configId`, a `type` that does not match the option,
+// or a value that is not allowed. Unlike `session/set_config_option`, it does not reject the
+// request.
 //
 // Clients MUST NOT send `type: "boolean"` entries unless they advertised
 // `clientCapabilities.session.configOptions.boolean`.
+//
+// See protocol docs: [Initial values]
 //
 // InitialSessionConfigOption is a tagged union discriminated by the "type" member. Use [NewInitialSessionConfigOption]
 // or a type switch on [InitialSessionConfigOption.Variant] to work with it. The zero value holds no
 // variant: an omitzero field omits it, and encoding it anywhere else fails.
 //
-// Experimental: not part of the spec yet; it may change or be removed.
+// [Initial values]: https://agentclientprotocol.com/protocol/v1/draft/session-config-options#initial-values
 type InitialSessionConfigOption struct {
 	value InitialSessionConfigOptionVariant
 }

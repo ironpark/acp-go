@@ -330,13 +330,20 @@ export const zTerminal = z.object({
 });
 
 /**
- * A display-only reference to another session that this tool call operates on,
- * such as a subagent it created, delegated to, or is waiting on.
+ * A display-only reference to a session the tool call operates on.
  *
- * The referenced session must already be known to the Client through ordinary
- * session setup or a `subagent_update` announcement. The reference does not
- * establish ownership, grant any Client-initiated controls, or report that the
- * referenced session received or finished any work.
+ * For example, a tool call that waits for several subagents can include
+ * one reference for each child.
+ *
+ * The Client already knows the session ID from session setup or a
+ * `subagent_update` announcement, with one exception. A replayed tool call
+ * can keep the recorded ID of an unavailable session.
+ *
+ * A reference does not announce a session, establish ownership, or give
+ * the Client control over it. It does not show whether the session received
+ * or finished any work.
+ *
+ * See protocol docs: [Sessions](https://agentclientprotocol.com/protocol/v1/draft/tool-calls#sessions)
  */
 export const zSessionReference = z.object({
   sessionId: zSessionId,
@@ -706,9 +713,8 @@ export const zTitledMultiSelectItems = z.object({
 /**
  * Items for a multi-select (array) property schema.
  *
- * Custom variants (unknown `type` values) keep their extra
- * properties exactly as received; unlike known variants, those keys
- * bypass lenient-field salvage and arrive unvalidated.
+ * If the SDK does not recognize `type`, it preserves the variant's
+ * extra fields without validating them. Check those fields before use.
  */
 export const zMultiSelectItems = preserveCustomPayload(
   z.union([
@@ -753,9 +759,8 @@ export const zMultiSelectPropertySchema = z.object({
  * Single-select enums use `type: "string"` with `enum` or `oneOf` set.
  * Multi-select enums use `type: "array"`.
  *
- * Custom variants (unknown `type` values) keep their extra
- * properties exactly as received; unlike known variants, those keys
- * bypass lenient-field salvage and arrive unvalidated.
+ * If the SDK does not recognize `type`, it preserves the variant's
+ * extra fields without validating them. Check those fields before use.
  */
 export const zElicitationPropertySchema = preserveCustomPayload(
   z.union([
@@ -853,9 +858,8 @@ export const zElicitationUrlMode = z.intersection(
  * either via a form or by directing them to a URL.
  * Elicitations are tied to a session (optionally a tool call) or a request.
  *
- * Custom variants (unknown `mode` values) keep their extra
- * properties exactly as received; unlike known variants, those keys
- * bypass lenient-field salvage and arrive unvalidated.
+ * If the SDK does not recognize `mode`, it preserves the variant's
+ * extra fields without validating them. Check those fields before use.
  */
 export const zCreateElicitationRequest = preserveCustomPayload(
   z.intersection(
@@ -1192,16 +1196,12 @@ export const zSessionStatusCapabilities = z.object({
 });
 
 /**
- * **UNSTABLE**
- *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
  * Capabilities for the `session/options` method.
  *
- * Supplying `{}` means the agent supports `session/options` and accepts initial config
+ * Supplying `{}` means the Agent supports `session/options` and accepts initial config
  * option values on session setup requests.
  *
- * @experimental
+ * See protocol docs: [Checking support](https://agentclientprotocol.com/protocol/v1/draft/session-config-options#checking-support)
  */
 export const zSessionOptionsCapabilities = z.object({
   _meta: defaultOnError(
@@ -2096,10 +2096,11 @@ export const zDeleteSessionResponse = z.object({
  *
  * This capability is not part of the spec yet, and may be removed or changed at any point.
  *
- * Response from forking an existing session.
+ * Result of `session/fork`. The new session is active on this connection.
  *
- * The new session is active once the Agent responds. The response carries none
- * of the copied history. A Client that shows it calls `session/load` for the new session.
+ * The response does not include the copied history. If the Agent supports
+ * `loadSession`, the Client can call `session/load` with the new session's ID
+ * to replay that history.
  *
  * @experimental
  */
@@ -2110,22 +2111,6 @@ export const zForkSessionResponse = z.object({
     vecSkipError(zSessionConfigOption).nullish(),
     () => undefined,
   ),
-  _meta: defaultOnError(
-    z.record(z.string(), z.unknown()).nullish(),
-    () => undefined,
-  ),
-});
-
-/**
- * **UNSTABLE**
- *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
- * Response from rewinding a session.
- *
- * @experimental
- */
-export const zRewindSessionResponse = z.object({
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -2200,19 +2185,15 @@ export const zSessionStatusResponse = z.object({
 });
 
 /**
- * **UNSTABLE**
- *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
  * Response from `session/options`.
  *
- * The result is a snapshot. The options a session actually starts with are the ones in
- * the session setup response.
+ * The response is a snapshot. The options a session actually starts with are the ones
+ * in the session setup response.
  *
  * Agents MUST NOT return `type: "boolean"` options unless the Client advertised
  * `clientCapabilities.session.configOptions.boolean`.
  *
- * @experimental
+ * See protocol docs: [Querying options](https://agentclientprotocol.com/protocol/v1/draft/session-config-options#querying-options)
  */
 export const zSessionOptionsResponse = z.object({
   modes: defaultOnError(zSessionModeState.nullish(), () => undefined),
@@ -2302,38 +2283,12 @@ export const zStopReason = z.union([
 ]);
 
 /**
- * **UNSTABLE**
- *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
- * Token usage information for a prompt turn.
- *
- * @experimental
- */
-export const zUsage = z.object({
-  totalTokens: wideInt().gte(0),
-  inputTokens: wideInt().gte(0),
-  outputTokens: wideInt().gte(0),
-  thoughtTokens: defaultOnError(wideInt().gte(0).nullish(), () => undefined),
-  cachedReadTokens: defaultOnError(wideInt().gte(0).nullish(), () => undefined),
-  cachedWriteTokens: defaultOnError(
-    wideInt().gte(0).nullish(),
-    () => undefined,
-  ),
-  _meta: defaultOnError(
-    z.record(z.string(), z.unknown()).nullish(),
-    () => undefined,
-  ),
-});
-
-/**
  * Response from processing a user prompt.
  *
  * See protocol docs: [Check for Completion](https://agentclientprotocol.com/protocol/v1/draft/prompt-turn#4-check-for-completion)
  */
 export const zPromptResponse = z.object({
   stopReason: zStopReason,
-  usage: defaultOnError(zUsage.nullish(), () => undefined),
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -2411,7 +2366,6 @@ export const zAgentResponse = z.union([
       zListSessionsResponse,
       zDeleteSessionResponse,
       zForkSessionResponse,
-      zRewindSessionResponse,
       zArchiveSessionResponse,
       zUnarchiveSessionResponse,
       zSessionStatusResponse,
@@ -2698,12 +2652,107 @@ export const zCost = z.object({
 });
 
 /**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * Token counts.
+ *
+ * `totalTokens` is the only required count. Every other count is a part of a larger
+ * one. `inputTokens` and `outputTokens` are parts of `totalTokens`, the two cache
+ * counts are parts of `inputTokens`, and `thoughtTokens` is a part of `outputTokens`.
+ * A count includes its parts whether or not the Agent sends them.
+ *
+ * Tokens of every kind count toward these fields, including image and audio tokens.
+ *
+ * See the [Token Usage RFD](https://agentclientprotocol.com/rfds/token-usage).
+ *
+ * @experimental
+ */
+export const zUsage = z.object({
+  totalTokens: wideInt().gte(0),
+  inputTokens: defaultOnError(wideInt().gte(0).nullish(), () => undefined),
+  outputTokens: defaultOnError(wideInt().gte(0).nullish(), () => undefined),
+  thoughtTokens: defaultOnError(wideInt().gte(0).nullish(), () => undefined),
+  cachedReadTokens: defaultOnError(wideInt().gte(0).nullish(), () => undefined),
+  cachedWriteTokens: defaultOnError(
+    wideInt().gte(0).nullish(),
+    () => undefined,
+  ),
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * One model's part of the running total in `cumulativeUsage`.
+ *
+ * See the [Token Usage RFD](https://agentclientprotocol.com/rfds/token-usage).
+ *
+ * @experimental
+ */
+export const zModelUsage = z.object({
+  model: z.string(),
+  usage: zUsage,
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+});
+
+/**
+ * **UNSTABLE**
+ *
+ * This capability is not part of the spec yet, and may be removed or changed at any point.
+ *
+ * The running total of tokens for a session and its subagents.
+ *
+ * It has the same token count fields as `Usage`. The optional `models` list splits
+ * the total by model.
+ *
+ * The total covers the model calls that the Agent knows of for the session and its
+ * subagents, counted from a point the Agent chooses. Agents MUST NOT include sessions
+ * other than this session and its subagents. A value lower than the previous one
+ * means the Agent reset its total.
+ *
+ * Each value replaces the previous one as a whole. Clients MUST NOT add up successive
+ * values, add `token_usage` values to them, or add a child session's value to an
+ * ancestor's, which already includes it.
+ *
+ * See the [Token Usage RFD](https://agentclientprotocol.com/rfds/token-usage).
+ *
+ * @experimental
+ */
+export const zCumulativeUsage = z.object({
+  totalTokens: wideInt().gte(0),
+  inputTokens: defaultOnError(wideInt().gte(0).nullish(), () => undefined),
+  outputTokens: defaultOnError(wideInt().gte(0).nullish(), () => undefined),
+  thoughtTokens: defaultOnError(wideInt().gte(0).nullish(), () => undefined),
+  cachedReadTokens: defaultOnError(wideInt().gte(0).nullish(), () => undefined),
+  cachedWriteTokens: defaultOnError(
+    wideInt().gte(0).nullish(),
+    () => undefined,
+  ),
+  _meta: defaultOnError(
+    z.record(z.string(), z.unknown()).nullish(),
+    () => undefined,
+  ),
+  models: defaultOnError(z.array(zModelUsage).nullish(), () => undefined),
+});
+
+/**
  * Context window and cost update for a session.
  */
 export const zUsageUpdate = z.object({
   used: wideInt().gte(0),
   size: wideInt().gte(0),
   cost: defaultOnError(zCost.nullish(), () => undefined),
+  cumulativeUsage: defaultOnError(zCumulativeUsage.nullish(), () => undefined),
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -2880,26 +2929,6 @@ export const zCursorForkCapabilities = z.object({
  *
  * This capability is not part of the spec yet, and may be removed or changed at any point.
  *
- * Capability to rewind the session to a cursor with `session/rewind`.
- *
- * Supplying `{}` advertises support. An omitted or `null` `rewind` does not.
- * Agents MUST only advertise it to a Client that advertised the
- * `session.rewind` Client capability.
- *
- * @experimental
- */
-export const zCursorRewindCapabilities = z.object({
-  _meta: defaultOnError(
-    z.record(z.string(), z.unknown()).nullish(),
-    () => undefined,
-  ),
-});
-
-/**
- * **UNSTABLE**
- *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
  * The methods that currently accept a session cursor.
  *
  * See the [Session Cursors RFD](https://agentclientprotocol.com/rfds/session-cursors).
@@ -2908,7 +2937,6 @@ export const zCursorRewindCapabilities = z.object({
  */
 export const zCursorCapabilities = z.object({
   fork: defaultOnError(zCursorForkCapabilities.nullish(), () => undefined),
-  rewind: defaultOnError(zCursorRewindCapabilities.nullish(), () => undefined),
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -2999,9 +3027,8 @@ export const zCursorCompactionAnchor = z.object({
  *
  * @experimental
  *
- * Custom variants (unknown `type` values) keep their extra
- * properties exactly as received; unlike known variants, those keys
- * bypass lenient-field salvage and arrive unvalidated.
+ * If the SDK does not recognize `type`, it preserves the variant's
+ * extra fields without validating them. Check those fields before use.
  */
 export const zCursorAnchor = preserveCustomPayload(
   z.union([
@@ -3096,28 +3123,29 @@ export const zCursorUpdate = z.object({
  *
  * This capability is not part of the spec yet, and may be removed or changed at any point.
  *
- * Reports that the Agent rewound the session to a session cursor.
+ * Reports the tokens that a completed model call used.
  *
- * The Agent MUST send this update for every rewind, on each connection where
- * the session is active and the Client advertised the `session.rewind` Client
- * capability. That covers a rewind the Client requested with `session/rewind`
- * and one the Agent started on its own. For a `session/rewind` request, the
- * Agent MUST send it before the response.
+ * Each update reports new usage. Agents MUST NOT report the same tokens in more than
+ * one update, and MUST NOT include estimates. Agents SHOULD send one update for each
+ * model call. An Agent that only knows the combined usage of several calls MAY report
+ * them in one update.
  *
- * A Client that receives it removes every entity after the cursor's position
- * from its copy of the session.
- * The Client also removes its own copy of every prompt after that position
- * that the Agent did not report.
- * The rewind invalidates the cursor that the update names and every cursor
- * anchored to a removed entity. The Agent sends no `cursor_update` for them.
- * After this update, the Agent MUST NOT send an update for a removed entity.
+ * An Agent reports a model call on the session that made it. A child session's calls
+ * are sent with the child's `sessionId` and are not repeated on its parent.
  *
- * See the [Session Rewind RFD](https://agentclientprotocol.com/rfds/session-rewind).
+ * This update is not part of the conversation history. Agents SHOULD NOT send it
+ * again when `session/load` replays the conversation.
+ *
+ * Agents MUST only send this update when the Client advertised
+ * the `session.tokenUsage` Client capability.
+ *
+ * See the [Token Usage RFD](https://agentclientprotocol.com/rfds/token-usage).
  *
  * @experimental
  */
-export const zSessionRewound = z.object({
-  cursorId: zCursorId,
+export const zTokenUsage = z.object({
+  usage: zUsage,
+  model: defaultOnError(z.string().nullish(), () => undefined),
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -3172,9 +3200,8 @@ export const zErrorStopReason = z.object({
  *
  * An omitted or `null` `stopReason` means not reported.
  *
- * Custom variants (unknown `stopReason` values) keep their extra
- * properties exactly as received; unlike known variants, those keys
- * bypass lenient-field salvage and arrive unvalidated.
+ * If the SDK does not recognize `stopReason`, it preserves the variant's
+ * extra fields without validating them. Check those fields before use.
  */
 export const zIdleStateUpdate = defaultOnErrorOptionalStringTag(
   preserveCustomPayload(
@@ -3219,7 +3246,6 @@ export const zIdleStateUpdate = defaultOnErrorOptionalStringTag(
         }),
       ]),
       z.object({
-        usage: defaultOnError(zUsage.nullish(), () => undefined),
         _meta: defaultOnError(
           z.record(z.string(), z.unknown()).nullish(),
           () => undefined,
@@ -3278,9 +3304,8 @@ export const zUnknownStateUpdate = z.object({
  * The parent can message it again, transitioning it back to running.
  * Background activity may still emit other session updates while idle.
  *
- * Custom variants (unknown `state` values) keep their extra
- * properties exactly as received; unlike known variants, those keys
- * bypass lenient-field salvage and arrive unvalidated.
+ * If the SDK does not recognize `state`, it preserves the variant's
+ * extra fields without validating them. Check those fields before use.
  */
 export const zStateUpdate = preserveCustomPayload(
   z.union([
@@ -3488,9 +3513,9 @@ export const zSessionUpdate = z.union([
       sessionUpdate: z.literal("cursor_update"),
     }),
   ),
-  zSessionRewound.and(
+  zTokenUsage.and(
     z.object({
-      sessionUpdate: z.literal("session_rewound"),
+      sessionUpdate: z.literal("token_usage"),
     }),
   ),
   zSubagentUpdate.and(
@@ -3540,13 +3565,17 @@ export const zCompleteElicitationNotification = z.object({
 /**
  * Notification the Agent sends when its authentication status changes.
  *
- * Carries the same fields as the `auth/status` response. Each notification is a
- * complete snapshot that replaces the status the Client holds. It applies to the
- * whole connection, not to one session.
+ * Each notification has the same fields as an `auth/status` result. It is a
+ * complete snapshot that replaces the status the Client holds for the
+ * whole connection.
  *
- * Agents that advertise the `auth.status` capability MAY send it at any time after
- * `initialize`, and SHOULD only send it when the reported status differs from the
- * last one sent on the connection.
+ * Agents that advertise `auth.status` MAY send `auth/status_update` at any
+ * time after `initialize`.
+ *
+ * After the first snapshot, the Agent SHOULD send an update only if the new
+ * snapshot differs from the previous one. The previous snapshot is the
+ * `auth/status` result or `auth/status_update` notification the Agent sent
+ * most recently on the same connection.
  *
  * See protocol docs: [Status updates](https://agentclientprotocol.com/protocol/v1/draft/authentication#status-updates)
  */
@@ -3564,12 +3593,19 @@ export const zAuthStatusUpdateNotification = z.object({
  *
  * This capability is not part of the spec yet, and may be removed or changed at any point.
  *
- * Notification sent by the Agent when the quota data it holds changes.
+ * Notification the Agent sends when its quota data changes.
  *
- * Carries the same fields as the `quota/status` response. Each notification is a full
- * snapshot that replaces the one the Client holds. Agents that advertise the `quota`
- * capability MAY send it at any time after `initialize`, and SHOULD NOT send a snapshot
- * that is the same as the last one sent on the connection.
+ * Each notification has the same fields as a `quota/status` result. It is a
+ * complete snapshot that replaces the quota data the Client holds for the
+ * whole connection.
+ *
+ * Agents that advertise `quota` MAY send `quota/status_update` at any time
+ * after `initialize`.
+ *
+ * The Agent SHOULD NOT send `quota/status_update` if it would repeat the
+ * previous quota snapshot. The previous snapshot is the `quota/status`
+ * result or `quota/status_update` notification the Agent sent most recently
+ * on the same connection.
  *
  * @experimental
  */
@@ -3768,21 +3804,15 @@ export const zSessionCursorsCapabilities = z.record(z.string(), z.unknown());
  *
  * This capability is not part of the spec yet, and may be removed or changed at any point.
  *
- * Client support for `session_rewound` session updates.
+ * Client support for `token_usage` session updates.
  *
- * Supplying `{}` means the Client removes the rewound history when it receives
- * `session_rewound`. Agents MUST only send that update to a Client that
- * advertised this capability. They MUST also only advertise
- * `capabilities.rewind` on a cursor to such a Client. An Agent SHOULD NOT
- * rewind a session on its own when the Client did not advertise it.
+ * Agents MUST only send `token_usage` to a Client that advertised this capability.
  *
- * A Client that advertises it also advertises `session.cursors`.
- *
- * See the [Session Rewind RFD](https://agentclientprotocol.com/rfds/session-rewind).
+ * See the [Token Usage RFD](https://agentclientprotocol.com/rfds/token-usage).
  *
  * @experimental
  */
-export const zSessionRewindCapabilities = z.record(z.string(), z.unknown());
+export const zTokenUsageCapabilities = z.record(z.string(), z.unknown());
 
 /**
  * Session-related capabilities supported by the client.
@@ -3805,7 +3835,10 @@ export const zClientSessionCapabilities = z.object({
     zSessionCursorsCapabilities.nullish(),
     () => undefined,
   ),
-  rewind: defaultOnError(zSessionRewindCapabilities.nullish(), () => undefined),
+  tokenUsage: defaultOnError(
+    zTokenUsageCapabilities.nullish(),
+    () => undefined,
+  ),
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -4209,20 +4242,17 @@ export const zSystemPrompt = z.object({
 });
 
 /**
- * **UNSTABLE**
+ * An initial value for a config option, sent in `configOptions` on a session setup request.
  *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
- * An initial value for a config option, sent on session setup requests.
- *
- * Same shape as `session/set_config_option` without `sessionId`. Unlike
- * `session/set_config_option`, an unknown `configId`, a `type` that does not match the
- * option, or a value that is not allowed is ignored instead of rejected.
+ * An entry has the parameters of `session/set_config_option` without `sessionId`. The Agent
+ * MUST ignore an entry with an unknown `configId`, a `type` that does not match the option,
+ * or a value that is not allowed. Unlike `session/set_config_option`, it does not reject the
+ * request.
  *
  * Clients MUST NOT send `type: "boolean"` entries unless they advertised
  * `clientCapabilities.session.configOptions.boolean`.
  *
- * @experimental
+ * See protocol docs: [Initial values](https://agentclientprotocol.com/protocol/v1/draft/session-config-options#initial-values)
  */
 export const zInitialSessionConfigOption = z.intersection(
   z.union([
@@ -4348,12 +4378,15 @@ export const zDeleteSessionRequest = z.object({
  *
  * This capability is not part of the spec yet, and may be removed or changed at any point.
  *
- * Request parameters for forking an existing session.
+ * Parameters for [forking a session](https://agentclientprotocol.com/protocol/v1/draft/session-fork)
+ * with an Agent that advertises `sessionCapabilities.fork`.
  *
- * Creates a new session from the history of an existing one. The source session
- * does not change.
+ * The new session starts with all of the source session's history before the
+ * fork point and nothing after it.
  *
- * Only available if the Agent supports the `sessionCapabilities.fork` capability.
+ * Forking leaves the source session and its cursors unchanged. The new
+ * session does not inherit those cursors. If the same `cursorId` appears
+ * in both sessions, it identifies a separate cursor in each.
  *
  * @experimental
  */
@@ -4371,39 +4404,6 @@ export const zForkSessionRequest = z.object({
     z.array(zInitialSessionConfigOption),
     () => [],
   ).optional(),
-  _meta: defaultOnError(
-    z.record(z.string(), z.unknown()).nullish(),
-    () => undefined,
-  ),
-});
-
-/**
- * **UNSTABLE**
- *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
- * Request parameters for rewinding a session to a session cursor.
- *
- * The Agent removes the session's history after the cursor's position. The
- * session keeps its ID and the history before that position. A rewind starts
- * no work and does not restore files.
- *
- * If a `session/prompt` request is pending on the session, the Agent MUST cancel
- * that prompt turn as if `session/cancel` had been called, and then rewind. The
- * Agent MUST stop background work that the removed history started.
- *
- * The Agent MUST send a `session_rewound` update before it responds.
- *
- * This method has no Agent capability. An Agent that supports it advertises
- * `capabilities.rewind` on its cursors.
- *
- * See the [Session Rewind RFD](https://agentclientprotocol.com/rfds/session-rewind).
- *
- * @experimental
- */
-export const zRewindSessionRequest = z.object({
-  sessionId: zSessionId,
-  cursorId: zCursorId,
   _meta: defaultOnError(
     z.record(z.string(), z.unknown()).nullish(),
     () => undefined,
@@ -4483,21 +4483,17 @@ export const zSessionStatusRequest = z.object({
 });
 
 /**
- * **UNSTABLE**
- *
- * This capability is not part of the spec yet, and may be removed or changed at any point.
- *
  * Request parameters for `session/options`, which returns the config options a session
- * would start with, without creating or resuming a session.
+ * would start with, without creating or resuming it.
  *
  * Only available if the Agent supports the `sessionCapabilities.options` capability.
  *
- * `session/options` MUST NOT create or resume a session, send `session/update`
- * notifications, add an entry to `session/list`, or change an existing session. Agents
- * SHOULD NOT connect to MCP servers to answer it. Agents MAY start their runtime to resolve
- * the options. The rules above still hold for it.
+ * When it answers `session/options`, the Agent MUST NOT create or resume a session, send
+ * `session/update` notifications, add an entry to `session/list`, or change an existing
+ * session. It SHOULD NOT connect to MCP servers. It MAY start a process to learn its
+ * options, and the same rules apply to that process.
  *
- * @experimental
+ * See protocol docs: [Querying options](https://agentclientprotocol.com/protocol/v1/draft/session-config-options#querying-options)
  */
 export const zSessionOptionsRequest = z.object({
   cwd: z.string(),
@@ -4517,11 +4513,13 @@ export const zSessionOptionsRequest = z.object({
  *
  * Only available if the Agent supports the `sessionCapabilities.title` capability.
  *
- * The session does not need to be active on the connection, so Clients can rename sessions
- * they found through `session/list`. A session that does not exist gets `-32002`.
+ * The Agent doesn't require the session to be active on this connection.
+ * If the session does not exist, the
+ * [recommended response](https://agentclientprotocol.com/protocol/v1/draft/error#unknown-sessions)
+ * is `-32002` (Resource not found) with `data.sessionId` set to `params.sessionId`.
  *
- * The Agent responds once it has stored the title. After that, the Agent SHOULD NOT
- * replace the title with one it generates.
+ * The Agent returns success only after storing the title. It SHOULD NOT
+ * replace the stored title with one it generates.
  *
  * See protocol docs: [Setting a title](https://agentclientprotocol.com/protocol/v1/draft/session-titles#setting-a-title)
  */
@@ -4654,7 +4652,6 @@ export const zClientRequest = z.object({
       zListSessionsRequest,
       zDeleteSessionRequest,
       zForkSessionRequest,
-      zRewindSessionRequest,
       zArchiveSessionRequest,
       zUnarchiveSessionRequest,
       zSessionStatusRequest,
@@ -4834,9 +4831,8 @@ export const zElicitationAcceptAction = z.object({
 /**
  * Response from the client to an elicitation request.
  *
- * Custom variants (unknown `action` values) keep their extra
- * properties exactly as received; unlike known variants, those keys
- * bypass lenient-field salvage and arrive unvalidated.
+ * If the SDK does not recognize `action`, it preserves the variant's
+ * extra fields without validating them. Check those fields before use.
  */
 export const zCreateElicitationResponse = preserveCustomPayload(
   z.intersection(

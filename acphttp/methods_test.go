@@ -18,7 +18,6 @@ func TestRoutedMethodsExist(t *testing.T) {
 		schema1.AgentMethodsSessionPrompt,
 		schema1.AgentMethodsSessionCancel,
 		schema1.AgentMethodsSessionClose,
-		schema1.AgentMethodsSessionRewind,
 		schema1.AgentMethodsSessionLoad,
 		schema1.AgentMethodsSessionResume,
 		schema2.AgentMethodsSessionSetConfigOption,
