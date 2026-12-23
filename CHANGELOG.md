@@ -6,6 +6,8 @@ All notable changes to this module are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-24
+
 ### Schema
 
 - Pinned the TypeScript SDK at `8eb76ba` (2.16.0). The ACP schema moves to **v1.39.1**, and v2 to
