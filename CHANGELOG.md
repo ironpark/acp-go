@@ -6,6 +6,11 @@ All notable changes to this module are recorded here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- `acpmcp` requires `github.com/ironpark/acp-go v0.10.0` and is tagged `acpmcp/v0.4.0`. Its own API
+  is unchanged.
+
 ## [0.10.0] - 2026-12-24
 
 ### Schema
